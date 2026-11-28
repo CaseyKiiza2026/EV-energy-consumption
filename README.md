@@ -44,8 +44,51 @@ Raw data is stored locally and is not included in this repository.
 - Evaluation must account for related sessions and avoid data leakage.
 - Connections between files require timestamp and location checks.
 
-## Current Status
+## Exploratory Data Analysis (EDA)
 
-Initial data exploration and project setup.
-Session summarisation and model development are in progress.
-No model results are reported yet.
+### Objective
+
+Transform the raw second-by-second vehicle telemetry into a
+session-level dataset, where each row represents one driving
+session and contains relevant features for energy consumption
+analysis and prediction.
+
+### Driving Session 1 — Initial Findings
+
+**Source:** BEV1_2024-07-24_drive1.csv
+
+| Feature | Finding | Decision |
+|---|---|---|
+| Vehicle | BEV1 | Retain |
+| Drive ID | 1 | Retain |
+| Date | 2024-07-24 | Retain |
+| Start time (UTC) | 06:12:26 | Retain |
+| End time (UTC) | 06:54:03 | Retain |
+| Duration | 41 min 37 sec | Convert to 41.62 minutes |
+| Total observations | 2,498 | Use for validation |
+| Sampling interval | 1 second | Use for energy calculations |
+| Missing timestamps | 0 | No cleaning required |
+| Duplicate timestamps | 0 | No cleaning required |
+| Chronological order | Valid | No sorting required |
+
+### Key Findings
+
+- All 2,498 observations are recorded at consistent
+  one-second intervals.
+- No missing or duplicate timestamps were identified.
+- The total recorded session duration is 41.62 minutes.
+- No timestamp-related cleaning is required for this session.
+- Sampling intervals must be validated for the remaining
+  driving sessions before calculating energy consumption.
+
+### Session-Level Dataset
+
+The validated features will be aggregated into a single row
+representing the entire driving session.
+
+| Drive ID | Vehicle | Date | Start (UTC) | End (UTC) | Duration (min) |
+|---|---|---|---|---|---:|
+| 1 | BEV1 | 2024-07-24 | 06:12:26 | 06:54:03 | 41.62 |
+
+Additional features will be added following further EDA
+and data validation.
