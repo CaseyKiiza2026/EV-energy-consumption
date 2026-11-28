@@ -233,3 +233,4 @@ __marimo__/
 # Local secrets
 .env
 .env.*
+/EV/
