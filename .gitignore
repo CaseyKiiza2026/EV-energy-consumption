@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local datasets
+/data/
+/BEV energy dynamic data_V2/
+*.csv
+*.MF4
+*.mf4
+*.zip
+
+# Local secrets
+.env
+.env.*
