@@ -134,3 +134,77 @@ by the battery during driving, measured in kWh.
   valid reading from the last valid reading.
 - Validate the same recording behaviour across the
   remaining driving sessions.
+
+  ### Net Energy Consumption
+
+Upon further investigation, driving discharge was found to
+exclude energy consumed by auxiliary systems, such as air
+conditioning and other electrical components.
+
+Total discharge was therefore selected instead of driving
+discharge to calculate net battery energy consumption.
+
+#### Selected Columns
+
+| Column | Description | Unit |
+|---|---|---|
+| TotalDischargeKWh3D2 | Total battery discharge | kWh |
+| BMS_kwhRegenChargeTotal | Regenerative energy recovered | kWh |
+
+#### Validation Findings
+
+| Metric | Total Discharge | Regenerative Energy |
+|---|---|---|
+| Total observations | 2,498 | 2,498 |
+| Valid readings | 2,498 | 208 |
+| Missing readings | 0 | 2,290 |
+| Recording interval | 1 second | 12 seconds |
+| Start time (UTC) | 06:12:26 | 06:12:27 |
+| End time (UTC) | 06:54:03 | 06:53:51 |
+| Uncovered duration | 0 seconds | 13 seconds |
+| Counter decreases | None observed | None observed |
+
+Both counters increase consistently without observed resets.
+Missing regenerative readings are consistent with the
+12-second recording frequency.
+
+#### Energy Calculation
+
+Net energy = Total discharge - Regenerative energy
+
+Since both columns are cumulative counters, the energy
+accumulated during the session is calculated using the
+difference between the maximum and minimum validated readings.
+
+| Measurement | Initial (kWh) | Final (kWh) | Difference (kWh) |
+|---|---:|---:|---:|
+| Total discharge | 10518.248 | 10522.972 | 4.724 |
+| Regenerative energy | 2349.556 | 2351.172 | 1.616 |
+
+#### Results
+
+| Measurement | Result |
+|---|---:|
+| Total discharge | 4.724 kWh |
+| Regenerative energy | 1.616 kWh |
+| Net energy consumption | 3.108 kWh |
+
+The results were calculated using NumPy and verified manually.
+
+#### Decisions
+
+- Use total discharge instead of driving discharge.
+- Retain regenerative energy for net energy calculation.
+- Validate cumulative counters before applying np.ptp().
+- Do not impute regularly spaced missing counter readings.
+- Flag counter resets and insufficient timestamp coverage
+  during automated processing.
+- Use net energy consumption as the model's target variable.
+
+#### Outstanding Validation
+
+The regenerative energy counter does not cover the first
+second and final 12 seconds of the driving session.
+
+The calculated net energy of 3.108 kWh remains preliminary
+until these boundary intervals are validated.
