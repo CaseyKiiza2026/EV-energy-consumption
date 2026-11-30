@@ -92,3 +92,45 @@ representing the entire driving session.
 
 Additional features will be added following further EDA
 and data validation.
+
+### Discharge Energy Analysis
+
+**Column:** BMS_kwhDriveDischargeTotal
+
+This feature represents the cumulative energy discharged
+by the battery during driving, measured in kWh.
+
+| Metric | Finding |
+|---|---|
+| Total observations | 2,498 |
+| Valid readings | 208 |
+| Missing readings (NaN) | 2,290 |
+| Recording interval | 12 seconds |
+| Number of valid intervals | 207 |
+| Initial discharge counter | 9,055.328 kWh |
+| Final discharge counter | 9,059.982 kWh |
+| Minimum energy increment | 0 kWh |
+| Maximum energy increment | 0.320 kWh |
+| Counter decreases | None observed |
+| Measured discharge energy | 4.654 kWh |
+
+#### Key Findings
+
+- Discharge energy is recorded every 12 seconds rather
+  than every second.
+- The missing values are consistent with the lower
+  recording frequency of this feature.
+- The cumulative discharge counter never decreases
+  between valid readings.
+- The measured discharge energy between the first and
+  last valid readings is 4.654 kWh.
+
+#### Decisions
+
+- Retain the discharge energy feature.
+- Do not impute missing discharge readings when calculating
+  the cumulative counter difference.
+- Calculate discharge energy by subtracting the first
+  valid reading from the last valid reading.
+- Validate the same recording behaviour across the
+  remaining driving sessions.
