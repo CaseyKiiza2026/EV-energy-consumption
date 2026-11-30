@@ -234,3 +234,7 @@ __marimo__/
 .env
 .env.*
 /EV/
+
+# Personal research planning documents
+/EV_Research_Roadmap.pdf
+/VALIDATION_CHECKLIST.md

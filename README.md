@@ -208,3 +208,45 @@ second and final 12 seconds of the driving session.
 
 The calculated net energy of 3.108 kWh remains preliminary
 until these boundary intervals are validated.
+
+### GPS Data Analysis and Preprocessing
+
+The GPS coordinates are used to establish the vehicle's starting location, destination, trajectory and distance travelled.
+
+#### Summary Statistics
+
+| Metric | Latitude | Longitude |
+|---|---:|---:|
+| Column | GPSLatitude04F | GPSLongitude04F |
+| Total observations | 2,498 | 2,498 |
+| Valid readings | 2,496 | 2,496 |
+| Missing values | 2 | 2 |
+| Minimum | 50.814333 | 5.207078 |
+| Maximum | 50.929584 | 5.326057 |
+
+#### Missing Value Analysis
+
+Missing GPS coordinates were identified at the following timestamps:
+
+| Row index | Timestamp (UTC) |
+|---|---|
+| 1155 | 06:31:41 |
+| 1157 | 06:31:43 |
+
+Both missing readings were isolated and surrounded by valid coordinates. Visualization of the surrounding trajectory showed a gradual and approximately linear change in position.
+
+#### Data Preprocessing
+
+Linear interpolation was applied to estimate the missing latitude and longitude values using their surrounding valid readings.
+
+The trajectory was visualized before and after interpolation to assess the estimated coordinates. The resulting trajectory showed no visible discontinuities in the affected section.
+
+#### Decisions
+
+- Retain both GPS columns for location and distance calculations.
+- Apply linear interpolation to short, isolated GPS gaps.
+- Flag extended GPS gaps for further investigation.
+- Preserve the original raw dataset.
+- Retain the GPS trajectory for future routing and optimization analysis.
+
+The maximum acceptable interpolation gap will be established before automated processing.
