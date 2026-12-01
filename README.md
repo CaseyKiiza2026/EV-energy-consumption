@@ -294,3 +294,109 @@ The trajectory was visualized before and after interpolation to assess the estim
 - Retain the GPS trajectory for future routing and optimization analysis.
 
 The maximum acceptable interpolation gap will be established before automated processing.
+
+## Distance Calculation and Validation
+
+### 1. Odometer Data Cleaning
+
+An abnormal reading of `4294967.295 km` was identified in the `Odometer3B6` signal. Inspection of the CAN DBC file revealed that the signal uses a 32-bit unsigned integer with a scaling factor of 0.001.
+
+The maximum representable value is:
+
+$$
+(2^{32}-1)\times 0.001 = 4294967.295
+$$
+
+This reading was treated as invalid and replaced with `NaN` without removing the remaining measurements in the corresponding row.
+
+### 2. Odometer Coverage and Consistency
+
+Following data cleaning, the odometer was checked for negative increments and recording gaps.
+
+- Valid observations: 1,123
+- Sampling interval: 1 second
+- Negative increments: 0
+- Recording start: 06:27:39 UTC
+- Recording end: 06:46:21 UTC
+
+Comparison with vehicle speed confirmed that all recorded vehicle movement occurred within the valid odometer recording period. Therefore, interpolation of missing odometer values was not required for this session.
+
+### 3. Driving Distance Calculation
+
+As the cleaned odometer is monotonically non-decreasing, the total driving distance is calculated as:
+
+$$
+D_{\text{odo}} = O_{\text{final}}-O_{\text{initial}}
+$$
+
+Where:
+
+- $D_{\text{odo}}$ = total driving distance (km)
+- $O_{\text{final}}$ = final valid odometer reading
+- $O_{\text{initial}}$ = initial valid odometer reading
+
+**Calculated distance: 18.031 km.**
+
+### 4. GPS-Based Distance Validation
+
+The Haversine formula was used to independently estimate the driving distance from consecutive GPS coordinates, accounting for Earth's curvature.
+
+Latitude and longitude coordinates were converted from degrees to radians:
+
+$$
+\theta_{\text{rad}}=\theta_{\text{deg}}\frac{\pi}{180}
+$$
+
+For each consecutive pair of GPS observations:
+
+$$
+a_i=\sin^2\left(\frac{\Delta\phi_i}{2}\right)
++\cos(\phi_i)\cos(\phi_{i+1})
+\sin^2\left(\frac{\Delta\lambda_i}{2}\right)
+$$
+
+$$
+d_i=2R\arcsin(\sqrt{a_i})
+$$
+
+Where:
+
+- $\phi$ = latitude in radians
+- $\lambda$ = longitude in radians
+- $R$ = approximate Earth radius (6,371 km)
+- $d_i$ = distance between consecutive GPS observations
+
+The total GPS distance is calculated by summing all consecutive segment distances:
+
+$$
+D_{\text{GPS}}=\sum_{i=1}^{n-1}d_i
+$$
+
+**Calculated GPS distance: 18.026 km.**
+
+### 5. Distance Discrepancy
+
+The absolute discrepancy between both distance measurements is calculated as:
+
+$$
+\Delta D=|D_{\text{odo}}-D_{\text{GPS}}|
+$$
+
+The relative percentage discrepancy is calculated as:
+
+$$
+\delta_D=\frac{|D_{\text{odo}}-D_{\text{GPS}}|}{D_{\text{odo}}}\times100
+$$
+
+### 6. Validation Results
+
+| Metric | Result |
+|---|---:|
+| Odometer distance | 18.031 km |
+| GPS distance | 18.026 km |
+| Absolute discrepancy | 4.88 m |
+| Percentage discrepancy | 0.027% |
+
+The close agreement between the two measurements supports retaining the odometer distance as the primary historical distance measurement.
+
+GPS distance and percentage discrepancy will be retained as data quality metrics rather than model inputs. An appropriate discrepancy threshold will be established during automated processing across all 1,396 driving sessions, with zero-distance sessions handled separately to avoid division by zero.
