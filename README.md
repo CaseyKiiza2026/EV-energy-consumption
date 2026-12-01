@@ -400,3 +400,120 @@ $$
 The close agreement between the two measurements supports retaining the odometer distance as the primary historical distance measurement.
 
 GPS distance and percentage discrepancy will be retained as data quality metrics rather than model inputs. An appropriate discrepancy threshold will be established during automated processing across all 1,396 driving sessions, with zero-distance sessions handled separately to avoid division by zero.
+
+## Session-Level Feature Extraction
+
+The objective is to extract relevant features available before
+departure to predict the net energy consumption of a planned
+journey while preventing data leakage.
+
+### 1. State of Charge (SOC)
+
+The `SOCave292` signal represents the battery's state of charge
+as a percentage.
+
+#### Data Validation
+
+- Total observations: 2,498
+- Missing values: 0
+- Minimum SOC: 85.0%
+- Maximum SOC: 90.5%
+- Mean SOC: 88.22%
+- Standard deviation: 2.38 percentage points
+- Maximum consecutive change: ±0.1 percentage points
+
+Visualization revealed an overall decline in SOC during the
+journey, with occasional increases consistent with regenerative
+braking or battery management system estimation adjustments.
+
+The change in SOC between consecutive observations is:
+
+$$
+\Delta SOC_t = SOC_t - SOC_{t-1}
+$$
+
+The total reduction in SOC is:
+
+$$
+SOC_{drop} = SOC_{initial} - SOC_{final}
+$$
+
+The recorded session shows an approximate reduction of
+5.5 percentage points.
+
+Initial SOC is retained as a candidate model feature, while
+final SOC and SOC reduction are retained for validation only.
+Using final SOC during training would introduce data leakage,
+as it is unavailable before departure.
+
+### 2. Initial Battery Temperature
+
+The `BMSmaxPackTemperature` signal represents the maximum
+temperature within the battery pack.
+
+#### Data Validation
+
+| Metric | Result |
+|---|---:|
+| Total observations | 2,498 |
+| Missing values | 0 |
+| Minimum temperature | 26.25°C |
+| Maximum temperature | 29.75°C |
+| Mean temperature | 27.58°C |
+| Standard deviation | 1.42°C |
+| Maximum consecutive change | ±0.25°C |
+
+The measurements were physically plausible, with no obvious
+abnormal changes or missing values. Therefore, no interpolation
+or additional cleaning was required.
+
+Initial battery temperature is retained as a candidate model
+feature because battery temperature influences battery efficiency
+and thermal management energy requirements.
+
+### 3. Initial Ambient Temperature
+
+The `VCFRONT_tempAmbient` signal represents the ambient
+temperature outside the vehicle.
+
+#### Data Validation
+
+| Metric | Result |
+|---|---:|
+| Valid observations | 2,497 |
+| Missing values | 1 |
+| Minimum temperature | 17.0°C |
+| Maximum temperature | 24.5°C |
+| Mean temperature | 19.59°C |
+| Standard deviation | 1.76°C |
+| Maximum consecutive change | ±0.5°C |
+
+A missing temperature reading was identified at row 2133,
+corresponding to 06:47:59 UTC.
+
+Since this missing observation occurred after the last recorded
+vehicle movement and does not affect the initial temperature
+measurement, interpolation was not required.
+
+Initial ambient temperature is retained as a candidate model
+feature because external temperature influences battery
+performance and cabin thermal management requirements.
+
+### 4. Data Leakage Prevention
+
+Only information available at prediction time will be considered
+for model training.
+
+| Variable | Purpose |
+|---|---|
+| Initial SOC | Candidate model feature |
+| Initial battery temperature | Candidate model feature |
+| Initial ambient temperature | Candidate model feature |
+| Final SOC | Validation |
+| SOC reduction | Validation |
+| GPS distance discrepancy | Data quality metric |
+| Net energy consumption | Target variable |
+
+Initial measurements are currently extracted at the beginning
+of the recorded session. Their alignment with actual departure
+time will be reviewed during final session validation.
