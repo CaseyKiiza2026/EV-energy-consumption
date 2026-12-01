@@ -1,38 +1,82 @@
-# EV-energy-consumption
-Session-level EV energy consumption modelling using KU Leuven driving data, with chronological activity reconstruction.
-
 # EV Energy Consumption Modelling
 
-Research project using KU Leuven BEV telemetry to model energy
-consumption for individual driving sessions.
+A machine learning research project focused on predicting the net battery energy consumption of electric vehicles before a journey begins, using high-resolution, real-world vehicle telemetry from KU Leuven.
 
-## Objective
+The project encompasses an end-to-end machine learning workflow, from raw telemetry processing, data validation, geospatial analysis and feature engineering to automated data pipelines, predictive modelling and model evaluation.
 
-Convert each driving session into one summary row containing
-meaningful measurements, then compare machine-learning models
-for predicting session energy consumption.
+Using 1,396 recorded driving sessions alongside parking and charging data, the project aims to develop reliable energy consumption predictions that support energy-aware vehicle routing, charging decisions and electric vehicle fleet optimization.
+
+Development is structured across five incremental versions, progressing from methodology development and dataset construction to predictive modelling and routing integration.
+
+## Project Overview
+
+This research project aims to develop an energy prediction
+system for electric vehicles across three operating conditions:
+
+- **Driving:** Predict net energy consumption before a
+  planned journey begins.
+- **Parking:** Predict energy consumption during stationary
+  periods.
+- **Charging:** Predict energy replenishment and charging
+  duration.
+
+These components will eventually support an integrated
+EV routing and optimization system through chronological
+reconstruction of vehicle activities.
 
 ## Dataset
 
-KU Leuven BEV Energy Dynamic Data, version 2.
+The project uses the KU Leuven BEV Energy Dynamics Dataset
+(Version 2), containing high-resolution telemetry collected
+from two electric vehicles operating in Belgium.
 
-The dataset contains driving, parking, slow-charging and
-fast-charging recordings for two electric vehicles.
+| Recording Type | Number of Sessions |
+|---|---:|
+| Driving | 1,396 |
+| Parking | 780 |
+| Slow charging | 109 |
+| Fast charging | 25 |
+| **Total** | **2,310** |
 
-The initial modelling stage focuses on the 1,396 driving files.
-Raw data is stored locally and is not included in this repository.
+**Dataset:** [KU Leuven BEV Energy Dynamics Dataset](https://doi.org/10.48804/8KPDTW)
+
+**Research Paper:** [Unveiling Energy Dynamics of Battery Electric Vehicle Using High-Resolution Data](https://doi.org/10.1038/s41597-025-06148-5)
+
+Raw data is stored locally and is not included in this
+repository.
+
+## Development Roadmap
+
+| Version | Scope | Status |
+|---|---|---|
+| V1 — Methodology Development | Develop and validate net energy consumption, distance calculations and feature extraction using one driving session.
+| V2 — Dataset Construction | Automate the methodology across all 1,396 driving sessions, producing one row per session with data-quality flags. 
+| V3 — Session Reconstruction | Connect and validate driving, parking, slow charging and fast charging sessions chronologically.
+| V4 — Predictive Modelling | Train, evaluate and compare machine learning models for pre-trip energy consumption prediction. 
+| V5 — Routing Integration | Integrate energy predictions into EV routing and optimization. 
 
 ## Workflow
 
 1. Inspect and prepare one driving session.
-2. Check missing values, invalid measurements and timestamp gaps.
-3. Extract geographical information and calculate driving distance.
-4. Calculate total session energy consumption.
-5. Summarise the session into one row with data-quality flags.
-6. Automate the process across all driving files.
-7. Reconstruct and validate chronological vehicle activities,
-   including connections to parking and charging recordings.
-8. Train and evaluate baseline and comparison models.
+   - Check missing values, invalid measurements and timestamp gaps.
+   - Calculate and validate net energy consumption.
+   - Extract geographical information and calculate driving distance.
+   - Extract and calculate relevant session-level features.
+   - Summarize the session into one row with data-quality flags.
+2. Automate the processing and validation across all driving files.
+3. Reconstruct and validate chronological vehicle activities.
+4. Establish prediction features and train, evaluate and compare machine learning models.
+5. Integrate energy predictions into EV routing and optimization.
+
+## Current Scope — V1
+
+The current stage focuses on developing a data processing
+methodology using a single driving session. This involves
+calculating and validating net energy consumption, determining
+driving distance, and extracting relevant session-level features.
+
+Once the methodology has been validated, it will be automated
+across all 1,396 driving sessions in V2.
 
 ## Modelling Considerations
 
