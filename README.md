@@ -517,3 +517,657 @@ for model training.
 Initial measurements are currently extracted at the beginning
 of the recorded session. Their alignment with actual departure
 time will be reviewed during final session validation.
+
+
+## Vehicle Identification
+
+The dataset contains driving sessions collected from two electric vehicles:
+
+| Vehicle ID | Vehicle | Battery Capacity | Battery Chemistry |
+|---|---|---|---|
+| BEV1 | Tesla Model Y Standard Range | 60.5 kWh | LFP |
+| BEV2 | Tesla Model Y Long Range | 78.8 kWh | NCA |
+
+The vehicle identifier was extracted from each driving session's filename.
+
+Vehicle ID was retained as a candidate categorical feature because the two vehicles have different physical and battery characteristics.
+
+Battery capacity, chemistry and vehicle model were not included as separate initial model features because these characteristics are fixed for each vehicle in the available dataset.
+
+With only two vehicles, their individual effects cannot be independently learned reliably.
+
+Battery capacity remains relevant for the future EVRP research extension.
+
+### Limitation
+
+The initial model should not be assumed to generalize to electric vehicles outside the two represented in the training dataset.
+
+
+## Investigation of Driving Session Classification
+
+The original researchers' data processing script was investigated to understand how driving sessions were identified and numbered.
+
+Reference: `data_processing_V2.py`
+
+The researchers calculated the time difference between consecutive recorded timestamps.
+
+A new driving session was created whenever this difference exceeded 60 seconds.
+
+Therefore:
+
+- A recording gap of 60 seconds or less remains within the same session.
+- A recording gap greater than 60 seconds creates a new session.
+- Session numbering identifies recorded segments rather than unique physical routes.
+
+This classification is based on recording continuity, not necessarily continuous vehicle movement.
+
+### Potential Limitations
+
+A single physical journey could potentially be divided into multiple recorded driving sessions if recording was interrupted.
+
+Similarly, multiple physical journeys could potentially appear within one recorded session if data collection continued during a prolonged stationary period.
+
+These are potential limitations, not confirmed dataset-wide problems.
+
+The original research paper mentions vehicle sleep mode during some charging sessions, resulting in reduced data coverage. However, this does not establish the reason for interruptions between driving sessions.
+
+Further investigation of the researchers' choice of the 60-second threshold was deferred.
+
+Automated validation will instead identify potentially fragmented journeys and prolonged stationary periods followed by resumed movement.
+
+
+## Recorded Session Duration vs. Journey Duration
+
+The initial duration calculation used the first and last timestamps of the entire recorded driving session.
+
+However, further investigation revealed that the recording period included observations before the vehicle began moving and after its final recorded movement.
+
+For the purpose of predicting journey energy consumption, a distinction was established between:
+
+- Recorded session duration.
+- Estimated journey duration.
+
+The estimated journey boundaries were identified using the first and last positive vehicle speed readings from `DI_uiSpeed`.
+
+All observations between these boundaries were retained, including stationary observations.
+
+Stationary observations were retained because vehicles can continue consuming energy through auxiliary systems while stopped at traffic lights, in congestion or during other temporary stops.
+
+The journey duration is calculated as:
+
+$$
+T_{\text{journey}} =
+\frac{t_{\text{last positive speed}} -
+t_{\text{first positive speed}}}{60}
+$$
+
+Where the timestamp difference is expressed in seconds.
+
+### Drive 1 Results
+
+| Measurement | Recorded Session | Estimated Journey |
+|---|---|---|
+| Start time (UTC) | 06:12:26 | 06:27:43 |
+| End time (UTC) | 06:54:03 | 06:46:08 |
+| Duration | 41.616667 min | 18.416667 min |
+| Number of observations | 2,498 | 1,106 |
+
+Approximately 23 minutes and 12 seconds of recording occurred outside the estimated journey window.
+
+### Methodological Limitation
+
+The first and last positive speed readings are approximations of physical departure and arrival.
+
+Missing speed readings and prolonged stationary periods may affect the accuracy of these boundaries.
+
+These conditions will be flagged during automated preprocessing rather than assuming that every recorded session represents exactly one physical journey.
+
+
+## Temporal Feature Engineering
+
+The original timestamps are recorded in UTC.
+
+For temporal feature extraction, the estimated departure timestamp was converted to Belgian local time using the `Europe/Brussels` timezone.
+
+The following candidate features were extracted:
+
+- Departure month.
+- Day of the week.
+- Departure hour.
+
+Local time was selected because traffic conditions, commuting patterns and other human activities are associated with local time.
+
+The timezone conversion also accounts for daylight saving time.
+
+UTC timestamps are retained for chronological processing and session identification.
+
+### Drive 1 Results
+
+| Variable | Value |
+|---|---|
+| Departure timestamp (UTC) | 2024-07-24 06:27:43 |
+| Local departure timestamp | 2024-07-24 08:27:43 |
+| Month | 7 |
+| Day of week | 2 (Wednesday) |
+| Hour | 8 |
+
+The predictive usefulness of these temporal features will be evaluated during modeling.
+
+
+## Journey-Specific Energy Consumption
+
+The initial energy consumption calculation was performed across the entire recorded driving session.
+
+Following the investigation of journey boundaries, energy consumption was recalculated within the estimated journey window.
+
+The following cumulative counters were used:
+
+- `TotalDischargeKWh3D2`
+- `BMS_kwhRegenChargeTotal`
+
+Total battery discharge was selected instead of driving-only discharge because it includes energy consumed by auxiliary systems in addition to vehicle propulsion.
+
+Net energy consumption is calculated as:
+
+$$
+E_{\text{net}} =
+E_{\text{discharge}} - E_{\text{regeneration}}
+$$
+
+Since both energy variables are cumulative counters, consumption over an interval is obtained from the change in the counter rather than the sum of its recorded values.
+
+Counter monotonicity was checked before using maximum-minus-minimum calculations.
+
+Unexpected counter decreases or resets could otherwise produce incorrect energy consumption values.
+
+### Regenerative Energy Boundary Validation
+
+The total discharge counter was available at one-second resolution, whereas the regenerative energy counter was recorded at approximately 12-second intervals.
+
+Consequently, regeneration readings may not be available at the exact departure and arrival timestamps.
+
+The regenerative counter readings within the estimated journey were compared against readings outside the journey window.
+
+For Drive 1, the available boundary readings provided evidence that additional regenerative energy was not missed at the estimated journey boundaries.
+
+This condition must be validated independently for other sessions.
+
+### Full Session vs. Journey Energy Consumption
+
+| Measurement | Recorded Session | Estimated Journey |
+|---|---:|---:|
+| Duration (min) | 41.616667 | 18.416667 |
+| Total discharge (kWh) | 4.724 | 4.652 |
+| Regenerated energy (kWh) | 1.616 | 1.616 |
+| Net energy consumption (kWh) | 3.108 | 3.036 |
+
+The difference between the two net energy measurements is:
+
+$$
+3.108 - 3.036 = 0.072 \text{ kWh}
+$$
+
+The additional 72 Wh was recorded outside the estimated journey window.
+
+### Final Decision
+
+The journey-specific net energy consumption of 3.036 kWh was selected as the target variable for Drive 1.
+
+The corresponding journey duration was retained as a candidate predictor.
+
+The full-session energy consumption and duration remain useful for comparison and validation but are not the selected prediction target and duration input.
+
+
+## Alignment of Geographical and Initial Condition Features
+
+Following the establishment of the estimated journey boundaries, the geographical, battery and environmental measurements were aligned with the journey rather than the entire recording period.
+
+The previous extraction of initial conditions from the beginning of the recorded session was superseded because conditions could change before departure.
+
+The following variables were extracted at the estimated journey boundaries:
+
+- Origin coordinates.
+- Destination coordinates.
+- Initial state of charge.
+- Final state of charge.
+- Initial maximum battery pack temperature.
+- Initial ambient temperature.
+
+### Drive 1 Results
+
+| Variable | Value |
+|---|---:|
+| Origin latitude | 50.929482 |
+| Origin longitude | 5.324553 |
+| Destination latitude | 50.817349 |
+| Destination longitude | 5.213353 |
+| Initial SOC (%) | 90.4 |
+| Final SOC (%) | 85.1 |
+| Initial battery temperature (°C) | 26.25 |
+| Initial ambient temperature (°C) | 20.0 |
+
+The departure readings are treated as approximations of the conditions at the beginning of the journey.
+
+For future pre-departure predictions, equivalent measurements must be available at or before departure.
+
+
+## Distance Measurement and Validation
+
+The odometer was retained as the primary source of historical distance traveled.
+
+An invalid odometer reading of 4294967.295 km was identified during the investigation of Drive 1.
+
+This value corresponds numerically to the maximum unsigned 32-bit integer multiplied by the odometer scaling factor of 0.001.
+
+The invalid reading was replaced with a missing value without modifying the original raw dataset.
+
+The remaining valid odometer readings were checked for monotonicity before calculating distance.
+
+GPS distance was calculated using the Haversine formula between consecutive geographical coordinates and summing the resulting segment distances.
+
+Two isolated missing GPS observations were interpolated during the Drive 1 analysis.
+
+Longer or boundary-related missing GPS intervals will require separate validation during automation.
+
+### Distance Cross-Validation Results
+
+| Measurement | Value |
+|---|---:|
+| Odometer distance (km) | 18.031 |
+| GPS distance (km) | 18.026118 |
+| Absolute difference (m) | Approximately 4.88 |
+| Percentage difference (%) | 0.027074 |
+
+Percentage difference was calculated as:
+
+$$
+D_{\text{difference}} =
+\frac{|D_{\text{odometer}}-D_{\text{GPS}}|}
+{D_{\text{odometer}}}
+\times 100
+$$
+
+The close agreement supports retaining the odometer-derived distance for Drive 1.
+
+Both distance measurements were obtained from historical recorded data.
+
+The GPS and odometer distance calculations were performed over their available session coverage. Their agreement provides supporting evidence, but does not independently prove exact journey-boundary coverage.
+
+The additional speed-integrated distance calculation proposed in the original roadmap was deferred.
+
+
+## State of Charge Change
+
+SOC change was calculated as:
+
+$$
+\Delta SOC = SOC_{\text{initial}} - SOC_{\text{final}}
+$$
+
+For Drive 1:
+
+$$
+\Delta SOC = 90.4 - 85.1 = 5.3
+$$
+
+The journey produced a reduction of 5.3 percentage points in battery state of charge.
+
+Initial SOC was retained as a candidate prediction feature.
+
+Final SOC and SOC change were retained for validation and analysis but excluded from the proposed model inputs because they are only known after the journey.
+
+
+## Energy Consumption per Kilometer
+
+Energy consumption per kilometer was recalculated using the journey-specific net energy consumption.
+
+$$
+E_{\text{Wh/km}} =
+\frac{E_{\text{net,kWh}}\times1000}
+{D_{\text{km}}}
+$$
+
+For Drive 1:
+
+$$
+E_{\text{Wh/km}} =
+\frac{3.036\times1000}{18.031}
+$$
+
+$$
+E_{\text{Wh/km}} \approx 168.38
+$$
+
+| Measurement | Value |
+|---|---:|
+| Full-session energy per kilometer | 172.37 Wh/km |
+| Journey energy per kilometer | 168.38 Wh/km |
+
+Energy per kilometer was retained for:
+
+- Energy efficiency analysis.
+- Comparison between driving sessions.
+- Identification of potentially anomalous energy consumption values.
+
+It will not be used as an input feature because it is calculated directly from the target variable and would introduce target leakage.
+
+
+## Investigation of Speed as a Prediction Feature
+
+Vehicle speed was investigated as a potential predictor of energy consumption.
+
+Speed is physically relevant because aerodynamic resistance, acceleration, deceleration and regenerative braking influence energy requirements.
+
+The following speed statistics were considered:
+
+- Average journey speed.
+- Maximum speed.
+- Minimum speed.
+- Speed standard deviation.
+- Upper speed percentiles.
+
+Average journey speed can also be derived from distance and journey duration.
+
+Maximum speed and speed variability could provide additional information about historical driving behavior.
+
+However, observed speed statistics are only fully known after the journey has been completed.
+
+### Final Decision
+
+No additional observed speed features will be included in the initial model.
+
+This decision was made to preserve the intended pre-departure prediction setting.
+
+Recorded vehicle speed will continue to be used for:
+
+- Identification of journey boundaries.
+- Detection of stationary periods.
+- Automated data quality validation.
+
+Expected average speed or estimated route speed may be investigated during the future research extension.
+
+
+## Historical Measurements vs. Pre-Departure Estimates
+
+An important distinction was identified between historical measurements and the corresponding values available before a future journey.
+
+| Historical Measurement | Future Equivalent |
+|---|---|
+| Actual odometer distance | Planned route distance |
+| Observed journey duration | Estimated journey duration |
+| Recorded destination | Planned destination |
+
+The model does not inherently distinguish measured numerical inputs from estimated numerical inputs.
+
+However, differences between observed and estimated values may affect prediction accuracy.
+
+### Agreed Decision
+
+Historical odometer distance and observed journey duration will be retained as candidate predictors for the initial research models.
+
+The immediate research objective is to develop and evaluate energy consumption prediction models using the available dataset.
+
+The impact of estimated route distance and journey duration on future predictions remains a documented modeling limitation.
+
+This limitation does not prevent automated preprocessing or initial model development.
+
+Evaluation using observed inputs alone must not be interpreted as establishing the same accuracy under pre-departure estimation conditions.
+
+
+## Session-Level Data Aggregation
+
+After completing the manual calculations and methodological review, a new DataFrame named `session_summary` was created.
+
+The purpose of this DataFrame is to represent each recorded driving session using one structured row.
+
+For Drive 1, the data processing workflow produced:
+
+| DataFrame | Number of Rows |
+|---|---:|
+| Original driving session | 2,498 |
+| Estimated journey window | 1,106 |
+| Aggregated session | 1 |
+
+The final aggregated reference DataFrame contains 25 columns.
+
+### Candidate Input Features
+
+| Variable | Drive 1 Value |
+|---|---:|
+| vehicle_id | BEV1 |
+| month | 7 |
+| day_of_week | 2 |
+| hour | 8 |
+| start_lat | 50.929482 |
+| start_lon | 5.324553 |
+| end_lat | 50.817349 |
+| end_lon | 5.213353 |
+| distance_km | 18.031 |
+| journey_duration_min | 18.416667 |
+| initial_soc | 90.4 |
+| initial_battery_temp | 26.25 |
+| initial_ambient_temp | 20.0 |
+
+These 13 variables represent candidate input features rather than the final statistically selected feature set.
+
+Distance and duration are historical training measurements. Their corresponding future inputs would be planned distance and estimated duration.
+
+### Target Variable
+
+| Variable | Drive 1 Value |
+|---|---:|
+| net_energy_kwh | 3.036 |
+
+### Supporting Variables
+
+| Variable | Purpose |
+|---|---|
+| session_id | Session identification |
+| journey_start | Chronological metadata |
+| journey_end | Chronological metadata |
+| session_duration_min | Recorded session duration |
+| journey_discharge_kwh | Target construction |
+| journey_regen_kwh | Target construction |
+| energy_per_km | Energy efficiency analysis |
+| final_soc | Validation |
+| soc_drop | Validation |
+| gps_distance_km | Distance validation |
+| distance_difference_pct | Distance consistency |
+
+Supporting variables are retained within the processed research dataset but are not automatically included as model inputs.
+
+This preserves information necessary for validation, investigation and reproducibility.
+
+The full-session net energy result of 3.108 kWh is retained in the research documentation. It is not currently a separate column in the 25-column aggregated DataFrame.
+
+
+## Final Verification of Drive 1
+
+The aggregated DataFrame was inspected to verify its dimensions, completeness and consistency with the preceding calculations.
+
+The resulting shape was:
+
+    (1, 25)
+
+The DataFrame contained:
+
+- 13 candidate input features.
+- 1 target variable.
+- 11 supporting variables.
+
+All 25 columns contained visible values.
+
+The aggregated energy, distance, duration, SOC, temperature and energy efficiency measurements were consistent with the preceding manual calculations.
+
+This verification establishes consistency for the reference session. It does not establish that the same methodology will work without exceptions across the remaining driving files.
+
+The automated preprocessing phase will therefore implement additional validation and exception handling.
+
+
+## Revision of the Research Roadmap
+
+Several alternative execution roadmaps were considered during methodology development.
+
+The original November 30 roadmap focused on manual preprocessing, feature decisions, automated preprocessing and machine learning.
+
+A subsequent expanded roadmap introduced chronological vehicle activity reconstruction and EVRP integration.
+
+Following a review of the professors' assigned action items, the immediate research scope was clarified.
+
+The primary objective is to develop, evaluate and compare machine learning models that predict electric vehicle energy consumption.
+
+Vehicle activity reconstruction, charging analysis and EVRP integration are not prerequisites for delivering the initial machine learning results.
+
+The agreed Master Research Roadmap therefore separates the research into two consecutive parts.
+
+### Part I — Professor-Aligned Research
+
+| Phase | Objective |
+|---|---|
+| 1 | Establish and verify the preprocessing methodology |
+| 2 | Automate preprocessing and validation |
+| 3 | Perform feature selection and the 70/30 training-test split |
+| 4 | Train and compare regression models |
+| 5 | Evaluate and present research results |
+
+The original November 30 roadmap is retained as the detailed preprocessing reference.
+
+The initial model comparison will include a mean prediction baseline, multiple linear regression, random forest, gradient boosting and XGBoost.
+
+Performance will be evaluated using MAE, RMSE and R².
+
+Data-dependent feature selection, preprocessing transformations and model tuning will be fitted using training data rather than the held-out test set.
+
+### Part II — Research Extension
+
+The expanded roadmap will be pursued after the professors' initial research requirements have been fulfilled.
+
+The extension will build upon the completed preprocessing pipeline, validated dataset and predictive models.
+
+Its objectives include:
+
+- Chronological reconstruction of vehicle activity.
+- Integration of driving, parking and charging sessions.
+- Investigation of additional predictive features.
+- Improvement of the energy consumption prediction model.
+- Exploration of EVRP integration.
+
+This extension reuses the initial research rather than restarting it.
+
+
+## Research Limitations and Validation Requirements
+
+The following limitations were identified during manual preprocessing:
+
+| Limitation | Planned Handling |
+|---|---|
+| Only two vehicles | Restrict model generalization claims |
+| Limited number of driving sessions | Evaluate overfitting during modeling |
+| Recording-based session classification | Automated boundary validation |
+| Potentially fragmented journeys | Compare consecutive sessions |
+| Prolonged stationary periods | Automated anomaly flags |
+| Missing speed observations | Journey-boundary validation |
+| Counter resets and invalid readings | Automated sensor validation |
+| Different sensor sampling frequencies | Energy boundary coverage checks |
+| External charging during driving files | Charging contamination validation |
+| Repeated routes | Consider dependence when splitting data |
+| Observed versus estimated inputs | Document and evaluate prediction limitations |
+| Limited route and environmental information | Investigate during future extension |
+
+The separate `VALIDATION_CHECKLIST.md` document contains the detailed automated validation requirements.
+
+Thresholds and exception handling rules will be evaluated using representative sessions rather than assumed to be suitable for the entire dataset based on Drive 1.
+
+Flagged sessions will not be silently corrected, merged or removed without documented justification.
+
+
+## Transition to Phase 2 — Automated Preprocessing
+
+Following the manual preprocessing and reference-row verification, the next objective is to apply the established methodology across all 1,396 driving files.
+
+Instead of duplicating preprocessing code across notebooks, a modular project structure was proposed.
+
+### Proposed Project Structure
+
+    EV-energy-consumption/
+    ├── data/
+    │   ├── raw/
+    │   └── processed/
+    ├── notebooks/
+    │   ├── data_exploration.ipynb
+    │   └── data_preprocessing.ipynb
+    ├── src/
+    │   ├── __init__.py
+    │   ├── preprocessing.py
+    │   └── validation.py
+    ├── tests/
+    │   └── test_preprocessing.py
+    ├── VALIDATION_CHECKLIST.md
+    ├── README.md
+    ├── requirements.txt
+    └── .gitignore
+
+The exploration notebook will preserve the original investigation and methodology.
+
+Reusable preprocessing functions will be implemented in Python modules under `src/`.
+
+The preprocessing notebook will be used to execute, inspect and test the reusable functions.
+
+This structure supports:
+
+- Modularity.
+- Separation of concerns.
+- Reusability.
+- Maintainability.
+- Reproducibility.
+- Automated testing.
+
+The final implementation structure remains subject to approval.
+
+
+## Phase 2 Execution Plan
+
+1. Establish the preprocessing project structure.
+2. Convert existing calculations into reusable functions.
+3. Implement the automated validation requirements.
+4. Test the pipeline against the verified Drive 1 reference row.
+5. Test representative sessions and problematic cases.
+6. Process all 1,396 driving files.
+7. Investigate flagged sessions.
+8. Spot-check accepted sessions.
+9. Export the validated session-level dataset and validation report.
+
+### Expected Deliverables
+
+- Reusable preprocessing functions.
+- Automated data quality checks.
+- Preprocessing tests.
+- Processed driving-session dataset.
+- Validation report.
+- Documented exclusions.
+
+The processed dataset will contain up to 1,396 accepted session-level rows.
+
+The final number of accepted sessions will depend on the automated validation results.
+
+
+## Current Research Status — December 3, 2026
+
+- [x] Investigate the dataset and source processing methodology.
+- [x] Establish the manual preprocessing methodology.
+- [x] Calculate and validate Drive 1 reference measurements.
+- [x] Define the energy consumption target.
+- [x] Identify candidate prediction features.
+- [x] Aggregate Drive 1 into one session-level row.
+- [x] Inspect the aggregated reference DataFrame.
+- [ ] Approve and establish the automated preprocessing structure.
+- [ ] Implement reusable preprocessing functions.
+- [ ] Implement automated validation checks.
+- [ ] Process the complete driving dataset.
+- [ ] Perform feature selection and the 70/30 split.
+- [ ] Train and compare machine learning models.
+- [ ] Evaluate and present initial research results.
+
+No machine learning models have been trained at this stage.
+
+The immediate priority is Phase 2: automated preprocessing.
