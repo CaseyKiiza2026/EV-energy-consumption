@@ -1160,7 +1160,7 @@ The final number of accepted sessions will depend on the automated validation re
 - [x] Identify candidate prediction features.
 - [x] Aggregate Drive 1 into one session-level row.
 - [x] Inspect the aggregated reference DataFrame.
-- [ ] Approve and establish the automated preprocessing structure.
+- [x] Approve and establish the automated preprocessing structure.
 - [ ] Implement reusable preprocessing functions.
 - [ ] Implement automated validation checks.
 - [ ] Process the complete driving dataset.
@@ -1171,3 +1171,146 @@ The final number of accepted sessions will depend on the automated validation re
 No machine learning models have been trained at this stage.
 
 The immediate priority is Phase 2: automated preprocessing.
+
+## Phase 2 — Automated Dataset Construction
+
+Following the verification of Drive 1, the manual
+preprocessing methodology was converted into reusable
+Python functions.
+
+### Pipeline Architecture
+
+| Module | Responsibility |
+|---|---|
+| preprocessing.py | Data cleaning, transformation, calculations and session aggregation |
+| validation.py | Data quality checks and anomaly detection |
+| pipeline.py | File discovery, batch processing and exception handling |
+| data_preprocessing.ipynb | Function testing, execution and inspection |
+
+### Implemented Operations
+
+- CSV loading and schema validation.
+- Timestamp conversion and validation.
+- Recorded session duration calculation.
+- Speed validation and journey boundary identification.
+- External charging detection.
+- Cumulative energy counter validation.
+- Journey-specific net energy calculation.
+- Energy counter boundary validation.
+- GPS validation and isolated missing-value interpolation.
+- Odometer cleaning and distance calculation.
+- Haversine distance calculation and distance comparison.
+- SOC and temperature feature extraction.
+- Temporal feature extraction.
+- Session-level aggregation.
+- Single-session and batch processing.
+
+### Reference Session Verification
+
+The automated preprocessing functions successfully
+reproduced all 25 variables from the manually verified
+Drive 1 reference row.
+
+The pipeline was subsequently tested on three driving
+sessions representing both BEV1 and BEV2.
+
+Missing GPS distance measurements were identified in the
+two BEV2 test sessions and retained for investigation.
+
+## Full Dataset Construction
+
+The automated pipeline was executed across all 1,396
+driving-session files.
+
+### Processing Results
+
+| Metric | Result |
+|---|---:|
+| Input files | 1,396 |
+| Successfully aggregated sessions | 1,380 |
+| Sessions without summaries | 16 |
+| Aggregation success rate | 98.85% |
+| Processing exceptions | 0 |
+| Execution time | 63.6 seconds |
+
+### Processing Status
+
+| Status | Number of Sessions |
+|---|---:|
+| Provisional | 1,380 |
+| No observed movement | 10 |
+| Invalid energy counter | 6 |
+| Total | 1,396 |
+
+Sessions classified as having no observed movement
+contained no positive speed readings from which
+journey boundaries could be established.
+
+Sessions classified as having invalid energy counters
+failed the implemented counter validation requirements.
+
+These sessions require further investigation before
+permanent exclusion.
+
+### Generated Dataset Dimensions
+
+| Dataset | Shape |
+|---|---|
+| Session-level dataset | (1380, 25) |
+| Validation report | (1396, 62) |
+
+The session-level dataset contains:
+
+- 13 candidate prediction features.
+- 1 target variable.
+- 11 supporting variables.
+
+The validation report accounts for every input file,
+including sessions for which summaries could not be
+constructed.
+
+### Dataset Acceptance
+
+Successful aggregation does not establish that a session
+is suitable for model training.
+
+All successfully constructed rows remain provisional
+until dataset-level validation and anomaly investigation
+have been completed.
+
+Outstanding validation safeguards and thresholds will
+be addressed using evidence from the complete dataset
+and representative raw driving sessions.
+
+### Feature Normalization
+
+The constructed dataset retains measurements in their
+original physical units.
+
+Feature normalization will be performed during the
+machine learning preprocessing stage, after the
+training-test split.
+
+Normalization parameters will be fitted exclusively
+using training data to prevent data leakage.
+
+## Current Research Checkpoint
+
+- [x] Manual preprocessing methodology.
+- [x] Drive 1 reference verification.
+- [x] Reusable preprocessing functions.
+- [x] Core validation functions.
+- [x] Session-level aggregation.
+- [x] Single-session automation.
+- [x] Batch processing pipeline.
+- [x] Provisional dataset construction.
+- [ ] Dataset-level validation.
+- [ ] Outstanding validation safeguards.
+- [ ] Anomaly investigation and documented exclusions.
+- [ ] Final dataset acceptance.
+- [ ] Exploratory data analysis.
+- [ ] Feature engineering and selection.
+- [ ] 70/30 training-test split.
+- [ ] Feature normalization.
+- [ ] Model development.
+- [ ] Model evaluation and comparison.
