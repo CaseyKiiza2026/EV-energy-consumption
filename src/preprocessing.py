@@ -43,3 +43,34 @@ def calculate_energy(df):
         "regen_kwh": regen_kwh,
         "net_energy_kwh": net_energy_kwh
     }
+
+def preprocess_gps(df):
+    df = df.copy()
+
+    gps_columns = [
+        "GPSLatitude04F",
+        "GPSLongitude04F"
+    ]
+
+    for col in gps_columns:
+        values = df[col]
+
+        isolated_missing = (
+            values.isna() &
+            values.shift(1).notna() &
+            values.shift(-1).notna()
+        )
+
+        interpolated = values.interpolate(method="linear")
+
+        df.loc[isolated_missing, col] = interpolated
+
+    return df
+
+def extract_locations(journey):
+    return {
+        "start_lat": journey["GPSLatitude04F"].iloc[0],
+        "start_lon": journey["GPSLongitude04F"].iloc[0],
+        "end_lat": journey["GPSLatitude04F"].iloc[-1],
+        "end_lon": journey["GPSLongitude04F"].iloc[-1]
+    }

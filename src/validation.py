@@ -77,6 +77,7 @@ def validate_energy_counter(df, column):
         "maximum_increment": increments.max(),
         "insufficient_readings": len(valid) < 2
     }
+
 # Energy boundary validation
 def validate_energy_boundaries(df, journey, column):
     start = journey["Timestamp"].iloc[0]
@@ -99,4 +100,20 @@ def validate_energy_boundaries(df, journey, column):
         "boundary_uncertainty": bool(
             start_difference != 0 or end_difference != 0
         )
+    }
+# Validating GPS
+def validate_gps(df):
+    lat = df["GPSLatitude04F"]
+    lon = df["GPSLongitude04F"]
+
+    return {
+        "missing_gps_pairs": (
+            lat.isna() | lon.isna()
+        ).sum(),
+        "invalid_latitude": (
+            (lat < -90) | (lat > 90)
+        ).sum(),
+        "invalid_longitude": (
+            (lon < -180) | (lon > 180)
+        ).sum()
     }
