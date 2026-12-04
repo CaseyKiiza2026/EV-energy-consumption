@@ -15,5 +15,30 @@ def validate_timestamps(df):
     "missing_observations": missing_observations
 }
 
+#File and required-column validation
+def validate_structure(df):
+    required_columns = [
+        "Timestamp",
+        "DI_uiSpeed",
+        "TotalDischargeKWh3D2",
+        "BMS_kwhRegenChargeTotal",
+        "TotalChargeKWh3D2",
+        "GPSLatitude04F",
+        "GPSLongitude04F",
+        "Odometer3B6",
+        "SOCave292",
+        "BMSmaxPackTemperature",
+        "VCFRONT_tempAmbient"
+    ]
+
+    missing_columns = [
+        col for col in required_columns
+        if col not in df.columns
+    ]
+
+    return {
+        "empty_file": df.empty,
+        "missing_columns": missing_columns
+    }
 
 
