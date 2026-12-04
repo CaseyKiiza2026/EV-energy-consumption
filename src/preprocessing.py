@@ -1,5 +1,7 @@
 import pandas as pd
 import numpy as np
+from pathlib import Path
+
 
 def load_session(file_path):
     return pd.read_csv(file_path)
@@ -134,4 +136,52 @@ def extract_temporal_features(journey):
         "month": local_departure.month,
         "day_of_week": local_departure.dayofweek,
         "hour": local_departure.hour
+    }
+
+def build_session_summary(
+    file_path,
+    session,
+    journey,
+    distance_km,
+    gps_distance_km,
+    distance_difference_pct
+):
+    session_id = Path(file_path).stem
+    vehicle_id = session_id.split("_")[0]
+
+    energy = calculate_energy(journey)
+    conditions = extract_conditions(journey)
+    temporal = extract_temporal_features(journey)
+    locations = extract_locations(journey)
+
+    return {
+        "session_id": session_id,
+        "vehicle_id": vehicle_id,
+        "journey_start": journey["Timestamp"].iloc[0],
+        "journey_end": journey["Timestamp"].iloc[-1],
+
+        **temporal,
+        **locations,
+
+        "distance_km": distance_km,
+        "initial_soc": conditions["initial_soc"],
+        "initial_battery_temp": conditions["initial_battery_temp"],
+        "initial_ambient_temp": conditions["initial_ambient_temp"],
+
+        "session_duration_min": calculate_session_duration(session),
+        "journey_duration_min": calculate_session_duration(journey),
+
+        "journey_discharge_kwh": energy["discharge_kwh"],
+        "journey_regen_kwh": energy["regen_kwh"],
+        "net_energy_kwh": energy["net_energy_kwh"],
+
+        "energy_per_km": (
+            energy["net_energy_kwh"] * 1000 / distance_km
+            if distance_km > 0 else float("nan")
+        ),
+
+        "final_soc": conditions["final_soc"],
+        "soc_drop": conditions["soc_drop"],
+        "gps_distance_km": gps_distance_km,
+        "distance_difference_pct": distance_difference_pct
     }
