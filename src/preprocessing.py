@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 from pathlib import Path
-
+from . import validation as v
 
 def load_session(file_path):
     return pd.read_csv(file_path)
@@ -185,3 +185,122 @@ def build_session_summary(
         "gps_distance_km": gps_distance_km,
         "distance_difference_pct": distance_difference_pct
     }
+
+
+def process_session(file_path):
+
+    report = {
+        "session_id": Path(file_path).stem,
+        "status": "pending"
+    }
+
+    #Load and validate structure
+    session = load_session(file_path)
+
+    structure = v.validate_structure(session)
+    report["structure"] = structure
+
+    if structure["empty_file"] or structure["missing_columns"]:
+        report["status"] = "invalid_structure"
+        return None, report
+
+    # Convert and validate timestamps
+    session = timestamps(session)
+
+    timestamp_checks = v.validate_timestamps(session)
+    report["timestamps"] = timestamp_checks
+
+    if (
+        timestamp_checks["missing_timestamps"] > 0
+        or timestamp_checks["duplicate_timestamps"] > 0
+        or not timestamp_checks["chronological_timestamps"]
+    ):
+        report["status"] = "invalid_timestamps"
+        return None, report
+
+    #  Validate speed
+    speed_checks = v.validate_speed(session)
+    report["speed"] = speed_checks
+
+    if speed_checks["positive_speed"] == 0:
+        report["status"] = "no_movement"
+        return None, report
+
+    #  External charging
+    report["charging"] = v.validate_charging(session)
+
+    #  GPS preprocessing
+    report["gps_before"] = v.validate_gps(session)
+
+    session = preprocess_gps(session)
+
+    report["gps_after"] = v.validate_gps(session)
+
+    #  Odometer preprocessing
+    session = preprocess_odometer(session)
+
+    odometer_checks = v.validate_odometer(session)
+    report["odometer"] = odometer_checks
+
+    if (
+        odometer_checks["insufficient_readings"]
+        or odometer_checks["negative_increments"] > 0
+    ):
+        report["status"] = "invalid_odometer"
+        return None, report
+
+    #  Extract journey
+    journey = extract_journey(session)
+
+    #  Validate energy counters
+    for column in [
+        "TotalDischargeKWh3D2",
+        "BMS_kwhRegenChargeTotal"
+    ]:
+        full_checks = v.validate_energy_counter(session, column)
+        journey_checks = v.validate_energy_counter(journey, column)
+
+        report[column] = {
+            "session": full_checks,
+            "journey": journey_checks
+        }
+
+        if (
+            full_checks["counter_decreases"] > 0
+            or journey_checks["insufficient_readings"]
+        ):
+            report["status"] = "invalid_energy_counter"
+            return None, report
+
+        report[column]["boundaries"] = (
+            v.validate_energy_boundaries(
+                session, journey, column
+            )
+        )
+
+    #  Calculate distances
+    distance_km = calculate_odometer_distance(session)
+    gps_distance_km = calculate_gps_distance(session)
+
+    distance_checks = v.validate_distance(
+        distance_km, gps_distance_km
+    )
+
+    report["distance"] = distance_checks
+
+    #  Validate initial and final conditions
+    report["conditions"] = v.validate_conditions(journey)
+
+    #  Aggregate session
+    summary = build_session_summary(
+        file_path,
+        session,
+        journey,
+        distance_km,
+        gps_distance_km,
+        distance_checks["distance_difference_pct"]
+    )
+
+    report["status"] = "provisional"
+
+    return summary, report
