@@ -109,3 +109,29 @@ def calculate_gps_distance(df):
     )
 
     return np.sum(segment_distances)
+def extract_conditions(journey):
+    initial_soc = journey["SOCave292"].iloc[0]
+    final_soc = journey["SOCave292"].iloc[-1]
+
+    return {
+        "initial_soc": initial_soc,
+        "final_soc": final_soc,
+        "soc_drop": initial_soc - final_soc,
+        "initial_battery_temp": journey[
+            "BMSmaxPackTemperature"
+        ].iloc[0],
+        "initial_ambient_temp": journey[
+            "VCFRONT_tempAmbient"
+        ].iloc[0]
+    }
+
+def extract_temporal_features(journey):
+    departure = journey["Timestamp"].iloc[0]
+
+    local_departure = departure.tz_convert("Europe/Brussels")
+
+    return {
+        "month": local_departure.month,
+        "day_of_week": local_departure.dayofweek,
+        "hour": local_departure.hour
+    }

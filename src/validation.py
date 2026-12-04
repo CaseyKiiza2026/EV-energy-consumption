@@ -142,7 +142,8 @@ def validate_distance(odometer_km, gps_km):
         "absolute_difference_km": absolute_difference,
         "distance_difference_pct": percentage_difference
     }
-#def validate_conditions(journey):
+# Validate SOC and temperatures
+def validate_conditions(journey):
     soc = journey["SOCave292"]
     battery_temp = journey["BMSmaxPackTemperature"]
     ambient_temp = journey["VCFRONT_tempAmbient"]
