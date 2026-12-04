@@ -28,3 +28,18 @@ def extract_journey(df):
     ].copy()
 
     return journey
+
+def calculate_energy(df):
+    discharge = df["TotalDischargeKWh3D2"].dropna()
+    regen = df["BMS_kwhRegenChargeTotal"].dropna()
+
+    discharge_kwh = discharge.iloc[-1] - discharge.iloc[0]
+    regen_kwh = regen.iloc[-1] - regen.iloc[0]
+
+    net_energy_kwh = discharge_kwh - regen_kwh
+
+    return {
+        "discharge_kwh": discharge_kwh,
+        "regen_kwh": regen_kwh,
+        "net_energy_kwh": net_energy_kwh
+    }

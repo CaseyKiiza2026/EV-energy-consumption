@@ -28,7 +28,9 @@ def validate_structure(df):
         "Odometer3B6",
         "SOCave292",
         "BMSmaxPackTemperature",
-        "VCFRONT_tempAmbient"
+        "VCFRONT_tempAmbient",
+        "ChargeLineCurrent264",
+        "ChargeLinePower264"
     ]
 
     missing_columns = [
@@ -48,4 +50,53 @@ def validate_speed(df):
         "missing_speed": speed.isna().sum(),
         "negative_speed": (speed < 0).sum(),
         "positive_speed": (speed > 0).sum()
+    }
+#Validate external charging(not needed in our model)
+def validate_charging(df):
+    current = df["ChargeLineCurrent264"]
+    power = df["ChargeLinePower264"]
+
+    charging = (current > 0) | (power > 0)
+
+    return {
+        "external_charging_detected": bool(charging.any()),
+        "charging_observations": charging.sum(),
+        "missing_charging_readings": (
+            current.isna() & power.isna()
+        ).sum()
+    }
+# Energy calculations and counter validation
+def validate_energy_counter(df, column):
+    valid = df[column].dropna()
+    increments = valid.diff()
+
+    return {
+        "valid_readings": len(valid),
+        "missing_readings": df[column].isna().sum(),
+        "counter_decreases": (increments < 0).sum(),
+        "maximum_increment": increments.max(),
+        "insufficient_readings": len(valid) < 2
+    }
+# Energy boundary validation
+def validate_energy_boundaries(df, journey, column):
+    start = journey["Timestamp"].iloc[0]
+    end = journey["Timestamp"].iloc[-1]
+
+    before = df.loc[df["Timestamp"] <= start, column].dropna()
+    after = df.loc[df["Timestamp"] >= end, column].dropna()
+    inside = journey[column].dropna()
+
+    if before.empty or after.empty or inside.empty:
+        return {"insufficient_boundary_readings": True}
+
+    start_difference = inside.iloc[0] - before.iloc[-1]
+    end_difference = after.iloc[0] - inside.iloc[-1]
+
+    return {
+        "insufficient_boundary_readings": False,
+        "start_difference": start_difference,
+        "end_difference": end_difference,
+        "boundary_uncertainty": bool(
+            start_difference != 0 or end_difference != 0
+        )
     }
