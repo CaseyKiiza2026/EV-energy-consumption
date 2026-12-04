@@ -40,5 +40,12 @@ def validate_structure(df):
         "empty_file": df.empty,
         "missing_columns": missing_columns
     }
+#Validate speed readings
+def validate_speed(df):
+    speed = df["DI_uiSpeed"]
 
-
+    return {
+        "missing_speed": speed.isna().sum(),
+        "negative_speed": (speed < 0).sum(),
+        "positive_speed": (speed > 0).sum()
+    }

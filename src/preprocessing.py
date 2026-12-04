@@ -12,3 +12,19 @@ def calculate_session_duration(df):
     end_time = df["Timestamp"].iloc[-1]
 
     return (end_time - start_time).total_seconds() / 60
+
+def extract_journey(df):
+    movement = df.loc[df["DI_uiSpeed"] > 0]
+
+    if movement.empty:
+        raise ValueError("No observed vehicle movement")
+
+    journey_start = movement["Timestamp"].iloc[0]
+    journey_end = movement["Timestamp"].iloc[-1]
+
+    journey = df.loc[
+        (df["Timestamp"] >= journey_start) &
+        (df["Timestamp"] <= journey_end)
+    ].copy()
+
+    return journey
