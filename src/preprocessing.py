@@ -1,4 +1,5 @@
 import pandas as pd
+import numpy as np
 
 def load_session(file_path):
     return pd.read_csv(file_path)
@@ -74,3 +75,37 @@ def extract_locations(journey):
         "end_lat": journey["GPSLatitude04F"].iloc[-1],
         "end_lon": journey["GPSLongitude04F"].iloc[-1]
     }
+
+def preprocess_odometer(df):
+    df = df.copy()
+
+    df["Odometer3B6"] = df["Odometer3B6"].replace(
+        4294967.295, float("nan")
+    )
+
+    return df
+
+def calculate_odometer_distance(df):
+    odometer = df["Odometer3B6"].dropna()
+
+    return odometer.iloc[-1] - odometer.iloc[0]
+
+def calculate_gps_distance(df):
+    lat = np.radians(df["GPSLatitude04F"].to_numpy())
+    lon = np.radians(df["GPSLongitude04F"].to_numpy())
+
+    dlat = np.diff(lat)
+    dlon = np.diff(lon)
+
+    a = (
+        np.sin(dlat / 2)**2
+        + np.cos(lat[:-1])
+        * np.cos(lat[1:])
+        * np.sin(dlon / 2)**2
+    )
+
+    segment_distances = (
+        2 * 6371 * np.arcsin(np.sqrt(np.clip(a, 0, 1)))
+    )
+
+    return np.sum(segment_distances)

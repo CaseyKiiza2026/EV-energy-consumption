@@ -117,3 +117,44 @@ def validate_gps(df):
             (lon < -180) | (lon > 180)
         ).sum()
     }
+# Validate the odometer
+def validate_odometer(df):
+    odometer = df["Odometer3B6"].dropna()
+    increments = odometer.diff()
+
+    return {
+        "valid_readings": len(odometer),
+        "missing_readings": df["Odometer3B6"].isna().sum(),
+        "negative_increments": (increments < 0).sum(),
+        "maximum_increment": increments.max(),
+        "insufficient_readings": len(odometer) < 2
+    }
+#Compare both distances
+def validate_distance(odometer_km, gps_km):
+    absolute_difference = abs(odometer_km - gps_km)
+
+    percentage_difference = (
+        absolute_difference / odometer_km * 100
+        if odometer_km > 0 else float("nan")
+    )
+
+    return {
+        "absolute_difference_km": absolute_difference,
+        "distance_difference_pct": percentage_difference
+    }
+#def validate_conditions(journey):
+    soc = journey["SOCave292"]
+    battery_temp = journey["BMSmaxPackTemperature"]
+    ambient_temp = journey["VCFRONT_tempAmbient"]
+
+    return {
+        "invalid_soc": ((soc < 0) | (soc > 100)).sum(),
+        "missing_initial_soc": bool(pd.isna(soc.iloc[0])),
+        "missing_final_soc": bool(pd.isna(soc.iloc[-1])),
+        "missing_initial_battery_temp": bool(
+            pd.isna(battery_temp.iloc[0])
+        ),
+        "missing_initial_ambient_temp": bool(
+            pd.isna(ambient_temp.iloc[0])
+        )
+    }
