@@ -159,3 +159,36 @@ def validate_conditions(journey):
             pd.isna(ambient_temp.iloc[0])
         )
     }
+
+## VALIDATION CHECKS FINAL
+### 1. Intermediate charging detection
+def validate_intermediate_charging(journey):
+
+    columns = [
+        "TotalChargeKWh3D2",
+        "BMS_kwhRegenChargeTotal",
+        "SOCave292",
+        "Odometer3B6"
+    ]
+
+    readings = journey[columns]
+
+    gaps = journey["Timestamp"].diff().dt.total_seconds() > 1
+
+    before = readings.ffill().shift(1)
+    after = readings.bfill()
+
+    changes = after - before
+
+    charging = (
+        gaps &
+        (changes["TotalChargeKWh3D2"] > 0) &
+        (changes["BMS_kwhRegenChargeTotal"] == 0) &
+        (changes["SOCave292"] > 0) &
+        (changes["Odometer3B6"] == 0)
+    )
+
+    return {
+        "intermediate_charging_detected": bool(charging.any()),
+        "intermediate_charging_gaps": int(charging.sum())
+    }

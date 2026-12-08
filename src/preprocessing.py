@@ -251,6 +251,13 @@ def process_session(file_path):
 
     #  Extract journey
     journey = extract_journey(session)
+    report["intermediate_charging"] = (
+        v.validate_intermediate_charging(journey)
+    )
+
+    if report["intermediate_charging"]["intermediate_charging_detected"]:
+        report["status"] = "intermediate_charging"
+        return None, report
 
     #  Validate energy counters
     for column in [
