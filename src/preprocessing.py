@@ -265,6 +265,10 @@ def process_session(file_path):
     locations, report["gps_boundary_recovery"] = (
        recover_gps_boundaries(journey, raw_journey)
     )
+    # Recover missing initial vehicle conditions
+    conditions, report["condition_recovery"] = (
+        recover_initial_conditions(session, journey)
+    )
     #  Validate energy counters
     for column in [
         "TotalDischargeKWh3D2",
@@ -292,8 +296,8 @@ def process_session(file_path):
         )
 
     #  Calculate distances
-    distance_km = calculate_odometer_distance(session)
-    gps_distance_km = calculate_gps_distance(session)
+    distance_km = calculate_odometer_distance(journey)
+    gps_distance_km = calculate_gps_distance(journey)
 
     distance_checks = v.validate_distance(
         distance_km, gps_distance_km
@@ -314,7 +318,15 @@ def process_session(file_path):
         distance_checks["distance_difference_pct"]
     )
     summary.update(locations)
+    summary.update(conditions)
+    summary["soc_drop"] = (
+    summary["initial_soc"] - summary["final_soc"]
+    )   
+    # Flag negative net energy without modifying the target
 
+    report["negative_net_energy"] = bool(
+        summary["net_energy_kwh"] < 0
+    )
     report["status"] = "provisional"
 
     return summary, report
@@ -357,3 +369,58 @@ def recover_gps_boundaries(journey, raw_journey):
         report[f"{boundary}_gps_seconds_away"] = seconds
 
     return locations, report
+
+# Recover missing initial conditions using nearby measurements
+
+def recover_initial_conditions(session, journey):
+
+    signals = {
+        "initial_soc": "SOCave292",
+        "initial_battery_temp": "BMSmaxPackTemperature",
+        "initial_ambient_temp": "VCFRONT_tempAmbient"
+    }
+
+    start = journey["Timestamp"].iloc[0]
+
+    conditions = {}
+    report = {}
+
+    for feature, column in signals.items():
+
+        value = journey[column].iloc[0]
+        recovered = False
+        seconds = None
+
+        if pd.isna(value):
+
+            valid = session[["Timestamp", column]].dropna()
+
+            before = valid.loc[
+                valid["Timestamp"].between(
+                    start - pd.Timedelta(seconds=3), start
+                )
+            ].tail(1)
+
+            after = valid.loc[
+                valid["Timestamp"].between(
+                    start, start + pd.Timedelta(seconds=3)
+                )
+            ].head(1)
+
+            nearest = before if not before.empty else after
+
+            if not nearest.empty:
+
+                value = nearest[column].iloc[0]
+
+                seconds = (
+                    nearest["Timestamp"].iloc[0] - start
+                ).total_seconds()
+
+                recovered = True
+
+        conditions[feature] = value
+        report[f"{feature}_recovered"] = recovered
+        report[f"{feature}_recovery_seconds"] = seconds
+
+    return conditions, report
