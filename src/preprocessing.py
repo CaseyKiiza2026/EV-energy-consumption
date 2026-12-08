@@ -311,3 +311,42 @@ def process_session(file_path):
     report["status"] = "provisional"
 
     return summary, report
+
+
+def recover_gps_boundaries(journey, raw_journey):
+
+    gps_columns = ["GPSLatitude04F", "GPSLongitude04F"]
+
+    valid = raw_journey.dropna(subset=gps_columns)
+
+    locations = {}
+    report = {}
+
+    for boundary, index in [("start", 0), ("end", -1)]:
+
+        edge = journey.iloc[index]
+        coordinates = edge[gps_columns].copy()
+
+        recovered = False
+        seconds = None
+
+        if coordinates.isna().any() and not valid.empty:
+
+            nearest = valid.iloc[index]
+
+            seconds = abs(
+                (nearest["Timestamp"] -
+                 edge["Timestamp"]).total_seconds()
+            )
+
+            if seconds <= 3:
+                coordinates = nearest[gps_columns]
+                recovered = True
+
+        locations[f"{boundary}_lat"] = coordinates.iloc[0]
+        locations[f"{boundary}_lon"] = coordinates.iloc[1]
+
+        report[f"{boundary}_gps_recovered"] = recovered
+        report[f"{boundary}_gps_seconds_away"] = seconds
+
+    return locations, report
