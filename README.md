@@ -1314,3 +1314,617 @@ using training data to prevent data leakage.
 - [ ] Feature normalization.
 - [ ] Model development.
 - [ ] Model evaluation and comparison.
+
+## Task 12 — Dataset-Level Validation
+
+Following the implementation of the automated preprocessing
+pipeline, all 1,396 driving sessions were processed to assess
+data quality, identify anomalies and establish reliable
+acceptance criteria for the initial machine learning dataset.
+
+The pipeline produced:
+
+- 1,380 provisional session-level observations.
+- 1,396 session-level validation reports.
+- 25 aggregated dataset columns.
+- Zero unexpected processing exceptions.
+
+Flagged sessions were investigated before making exclusion
+or recovery decisions, rather than automatically removing
+observations with missing or unusual measurements.
+
+### 12.1 — Missing Value Assessment
+
+An initial assessment identified missing values in:
+
+- Departure and arrival coordinates.
+- Initial state of charge (SOC).
+- Initial battery temperature.
+- Initial ambient temperature.
+- Calculated GPS distance.
+- GPS and odometer distance discrepancy.
+
+The primary odometer distance and net energy consumption
+target contained no missing values within the provisional
+dataset.
+
+Missing values were investigated individually according
+to their importance to the prediction objective.
+
+### 12.2 — Validation Report Assessment
+
+The automated validation report identified several areas
+requiring further investigation:
+
+- External charging observations.
+- Energy counter boundary uncertainty.
+- Unexpected timestamp gaps.
+- Unresolved missing GPS coordinates.
+- Missing initial vehicle conditions.
+
+Validation flags were treated as investigation requirements
+rather than automatic exclusion criteria.
+
+### 12.3 — Investigation of Unsuccessful Sessions
+
+Of the 1,396 original driving sessions, 16 could not be
+successfully aggregated.
+
+#### No Observed Movement
+
+Ten sessions contained no positive vehicle speed readings.
+
+Investigation of their cleaned odometer measurements also
+identified zero recorded distance change.
+
+Although incomplete sensor coverage prevents confirmation
+that the vehicles remained stationary throughout the entire
+recording, reliable driving journey boundaries could not
+be established.
+
+**Decision:** Exclude these ten sessions from the initial
+driving energy prediction dataset.
+
+#### Insufficient Energy Counter Readings
+
+Six sessions contained insufficient regenerative energy
+counter observations within their estimated journey windows.
+
+No counter decreases were identified in these sessions.
+However, reliable net energy consumption targets could not
+be established using the existing calculation methodology.
+
+**Decision:** Exclude these six sessions.
+
+All original recordings are preserved for future analysis.
+
+**Remaining provisional dataset: 1,380 sessions.**
+
+### 12.4 — Investigation of Flagged Sessions
+
+#### 12.4.1 — External Charging
+
+The initial validation report identified 93 sessions with
+positive charging-line current or charging-line power
+somewhere within their recorded session periods.
+
+The existing journey extraction and charging validation
+functions were reused to distinguish charging observations
+inside and outside the estimated journey.
+
+Results:
+
+| Investigation result | Sessions |
+|---|---:|
+| No charging detected within journey | 91 |
+| Charging detected within journey | 2 |
+
+The two affected sessions each contained a single positive
+charging current observation.
+
+| Session | Current | Recorded charging power |
+|---|---:|---:|
+| BEV2_2024-08-02_drive6 | 2.0 A | 0 |
+| BEV2_2024-09-08_drive1 | 0.3 A | 0 |
+
+Vehicle speed was unavailable at both observations.
+
+These isolated readings did not independently establish
+that external energy transfer occurred.
+
+**Initial decision:**
+
+- Retain both sessions provisionally.
+- Preserve the original charging measurements.
+- Document the ambiguous observations.
+- Investigate further if additional evidence becomes available.
+
+Both sessions were subsequently identified during the
+timestamp gap investigation as containing strong evidence
+of intermediate external charging.
+
+This demonstrated that charging-line observations alone
+were insufficient to detect all charging activity.
+
+#### 12.4.2 — Energy Boundary Uncertainty
+
+The energy counter boundary validation assessed whether
+valid measurements were available immediately before and
+after the estimated journey boundaries.
+
+| Boundary issue | Sessions |
+|---|---:|
+| Insufficient discharge boundary readings | 78 |
+| Discharge boundary uncertainty | 2 |
+| Insufficient regeneration boundary readings | 228 |
+| Regeneration boundary uncertainty | 141 |
+
+Accounting for overlapping validation flags, 370 unique
+sessions required investigation.
+
+The nearest valid counter measurements surrounding each
+journey boundary were compared to quantify the potential
+energy discrepancy.
+
+| Counter | Boundary | Maximum measurable discrepancy |
+|---|---|---:|
+| Regeneration | Departure | 0.025 kWh |
+| Regeneration | Arrival | 0.022 kWh |
+| Discharge | Departure | 0.002 kWh |
+| Discharge | Arrival | 0.000 kWh |
+
+Missing surrounding counter measurements were investigated
+by measuring the available recording duration outside the
+journey boundaries.
+
+| Counter | Boundary | Maximum available duration |
+|---|---|---:|
+| Regeneration | Departure | 11 seconds |
+| Regeneration | Arrival | 11 seconds |
+| Discharge | Departure | 0 seconds |
+| Discharge | Arrival | 0 seconds |
+
+The missing discharge observations occurred where the
+recording started or ended at the journey boundary.
+
+The missing regeneration observations were consistent with
+the approximately 12-second sampling interval of the
+regenerative energy counter and limited recording coverage.
+
+These findings did not indicate prolonged boundary-related
+sensor failure.
+
+**Decision:**
+
+- Retain all 370 affected sessions provisionally.
+- Preserve the existing energy calculation methodology.
+- Use the first and last valid counter measurements within
+  the estimated journey.
+- Document unquantifiable boundary energy as a limitation.
+
+The measurable discrepancies were small, but their relative
+importance may vary with total journey energy consumption.
+
+The investigation does not establish that unobserved
+boundary energy is zero.
+
+**Additional exclusions: 0.**
+
+#### 12.4.3 — Timestamp Gaps and Intermediate Charging
+
+The validation report initially identified 93 sessions
+containing unexpected timestamp gaps.
+
+After isolating the estimated driving journeys:
+
+| Gap location | Sessions |
+|---|---:|
+| Outside journey only | 50 |
+| Within journey | 43 |
+
+The 43 affected journeys were investigated to quantify
+the number and severity of missing expected observations.
+
+| Statistic | Missing expected observations |
+|---|---:|
+| Minimum | 1 |
+| Median | 30 |
+| 75th percentile | 47 |
+| Maximum | 3,472 |
+
+Missing observations were also expressed as a percentage
+of the expected journey observations.
+
+Nine sessions exhibited approximately 17% to 54% missing
+observations, while the remaining 34 contained less than
+10% missing observations.
+
+However, missing timestamps alone do not establish that
+energy consumption or distance measurements are unreliable,
+because cumulative counters may preserve changes across
+recording interruptions.
+
+To investigate the underlying vehicle activity, the
+following measurements were compared across each gap:
+
+- Odometer distance.
+- Total discharge energy.
+- Regenerative energy.
+- Total charged energy.
+- State of charge.
+
+Several long recording gaps contained substantial increases
+in SOC and total charged energy, without corresponding
+increases in recorded distance or regenerative energy.
+
+For example, BEV2_2024-11-22_drive4 exhibited:
+
+| Measurement | Change |
+|---|---:|
+| Recording gap | 3,473 seconds |
+| Odometer distance | 0 km |
+| Discharge energy | 0.018 kWh |
+| Regenerative energy | 0 kWh |
+| Total charged energy | 38.468 kWh |
+| SOC | +47.6 percentage points |
+
+This provided strong evidence of intermediate external
+charging during the missing recording period.
+
+Nine unique sessions were identified:
+
+- BEV2_2024-11-22_drive4
+- BEV2_2024-09-08_drive1
+- BEV2_2024-08-02_drive6
+- BEV2_2024-07-05_drive7
+- BEV2_2025-04-06_drive2
+- BEV2_2024-08-31_drive3
+- BEV2_2024-09-07_drive7
+- BEV2_2025-04-05_drive3
+- BEV2_2025-02-16_drive5
+
+These recordings likely contain a combination of driving
+and intermediate charging activity rather than uninterrupted
+driving journeys.
+
+Where sensor readings are sparse, the same counter change
+may span multiple timestamp gaps. Individual gap energy
+changes must therefore not be summed without checking
+their measurement intervals.
+
+**Decision:**
+
+- Exclude the nine identified sessions from the initial
+  driving energy prediction dataset.
+- Retain the remaining sessions for further validation.
+- Preserve excluded session IDs and exclusion reasons.
+- Preserve all original recordings for the extended project.
+
+These sessions are particularly relevant to future
+chronological reconstruction of vehicle activities:
+
+Driving → Parking → Charging → Driving
+
+The identified nine sessions are not necessarily the only
+sessions containing intermediate charging. Additional
+cross-session and activity validation remains necessary.
+
+**Additional exclusions: 9.**
+
+**Remaining provisional dataset: 1,371 sessions.**
+
+#### 12.4.4 — Missing GPS Data
+
+The original GPS distance calculation used coordinates
+across the full recorded session.
+
+Because the Haversine calculation propagates missing
+coordinate values, even a single unresolved GPS pair
+could cause the calculated distance to become unavailable.
+
+Following the exclusion of the nine intermediate charging
+sessions, GPS coverage was investigated across the remaining
+1,371 sessions.
+
+| Metric | Result |
+|---|---:|
+| Mean missing GPS pairs before interpolation | 2.628 |
+| Mean missing GPS pairs after interpolation | 1.848 |
+| Median missing GPS pairs after interpolation | 1 |
+| Maximum unresolved missing GPS pairs | 508 |
+
+The investigation distinguished missing coordinates inside
+and outside the estimated driving journey.
+
+| GPS coverage | Sessions |
+|---|---:|
+| Complete GPS throughout recording | 222 |
+| Missing GPS only outside journey | 1,049 |
+| Missing GPS within journey | 100 |
+| Total | 1,371 |
+
+Approximately 92.7% of the remaining sessions contained
+complete GPS coordinate pairs within their estimated
+journey windows at the available recorded timestamps.
+
+Missing GPS observations outside the journey were therefore
+not considered sufficient justification for exclusion.
+
+##### GPS Boundary Recovery
+
+The 100 sessions containing missing GPS observations within
+the journey were investigated further.
+
+| Missing location | Sessions |
+|---|---:|
+| Departure | 78 |
+| Arrival | 3 |
+| Journey interior | 20 |
+
+These categories were not mutually exclusive.
+
+An initial recovery investigation searched for valid GPS
+coordinates before departure and after arrival.
+
+Only one missing departure location had a preceding valid
+GPS observation, recorded two seconds before departure.
+
+No missing arrival locations had subsequent valid GPS
+observations outside the journey.
+
+An alternative investigation examined the nearest valid
+GPS observations inside the journey.
+
+| Measurement | Departure | Arrival |
+|---|---:|---:|
+| Recoverable locations | 78 | 3 |
+| Median time difference | 1 second | 1 second |
+| Maximum time difference | 3 seconds | 1 second |
+| Verifiable odometer displacement | 24 | 0 |
+
+The maximum measurable displacement was 34 meters.
+
+Displacement could not be verified for the remaining
+57 boundary observations due to missing odometer readings
+at the required timestamps.
+
+**Decision:**
+
+- Recover missing departure and arrival coordinates using
+  the nearest valid GPS observation within the journey,
+  subject to a maximum three-second recovery window.
+- Flag recovered coordinates as historical approximations.
+- Preserve the original raw GPS measurements.
+- Acknowledge that spatial displacement could not be
+  verified for every recovered observation.
+
+The three-second threshold was selected based on the
+observed availability of nearby GPS measurements.
+
+Its effect on predictive performance remains to be evaluated.
+
+##### Interior GPS Gaps
+
+Investigation of unresolved gaps between valid GPS
+observations identified:
+
+| Metric | Result |
+|---|---:|
+| Identified interior gaps | 225 |
+| Median gap duration | 3 seconds |
+| Maximum gap duration | 56 seconds |
+| Maximum missing pairs per identified gap | 5 |
+
+The number of missing coordinate pairs did not necessarily
+correspond to the elapsed gap duration because timestamps
+could also be missing.
+
+Further interpolation across extended gaps could introduce
+artificial trajectories and inaccurate GPS distances.
+
+**Decision:**
+
+- Leave unresolved interior GPS observations unchanged.
+- Retain odometer distance as the primary distance measurement.
+- Calculate GPS distance over the journey window where
+  reliable coordinate coverage permits.
+- Compare GPS and odometer distances over equivalent
+  measurement intervals.
+- Preserve full recorded GPS trajectories for future
+  vehicle activity reconstruction.
+
+GPS distance is a secondary validation measurement rather
+than a required prediction feature.
+
+Departure and arrival coordinates remain candidate
+prediction features, whose usefulness will be evaluated
+during feature selection and model evaluation.
+
+**Additional exclusions: 0.**
+
+**Remaining provisional dataset: 1,371 sessions.**
+
+#### 12.4.5 — Missing Initial Vehicle Conditions
+
+Following the agreed exclusions, missing values remained
+in three candidate pre-departure prediction features.
+
+| Feature | Missing measurements |
+|---|---:|
+| Initial SOC | 3 |
+| Initial battery temperature | 73 |
+| Initial ambient temperature | 70 |
+| Total | 146 |
+
+An initial recovery investigation searched for the nearest
+valid measurement before departure.
+
+Only one missing battery temperature could be recovered
+using a measurement recorded one second before departure.
+
+An alternative recovery methodology was investigated
+using the nearest valid measurements after departure.
+
+Rather than assuming nearby measurements were sufficiently
+accurate, an empirical stability investigation was proposed.
+
+The methodology consisted of:
+
+1. Identify the first available measurement after departure
+   for sessions containing missing initial conditions.
+2. Use sessions with complete initial measurements as
+   reference observations.
+3. Compare measurements during the first 30 seconds against
+   their recorded departure values.
+4. Quantify absolute changes using the mean, median,
+   95th percentile and maximum.
+5. Establish a justified recovery window based on reading
+   availability and observed feature stability.
+
+##### Recovery Availability
+
+| Feature | Missing | Median delay | Maximum delay |
+|---|---:|---:|---:|
+| Ambient temperature | 70 | 1 second | 3 seconds |
+| Battery temperature | 73 | 1 second | 3 seconds |
+| SOC | 3 | 1 second | 1 second |
+
+All 146 missing measurements had an available observation
+within three seconds after departure.
+
+##### Empirical Stability Assessment
+
+The following changes were observed three seconds after
+departure in sessions with complete initial measurements.
+
+| Feature | Mean absolute change | 95th percentile | Maximum |
+|---|---:|---:|---:|
+| Ambient temperature (°C) | 0.029977 | 0.50 | 1.00 |
+| Battery temperature (°C) | 0.008860 | 0.00 | 0.25 |
+| SOC (percentage points) | 0.005526 | 0.058444 | 0.10 |
+
+The median absolute change was zero for all three features.
+
+These results demonstrated that the measured variables
+were relatively stable during the initial three seconds
+of the recorded journeys.
+
+This provided empirical justification for using nearby
+measurements instead of arbitrary statistical imputation
+or unnecessary session exclusion.
+
+**Decision:**
+
+- Recover the one available battery temperature using the
+  measurement recorded before departure.
+- Recover the remaining 145 missing initial measurements
+  using the nearest valid reading within three seconds
+  after departure.
+- Flag recovered measurements and record their temporal
+  distance from the journey boundary.
+- Preserve all original raw measurements.
+
+Post-departure readings represent historical approximations
+rather than genuine pre-departure observations.
+
+The observed stability statistics do not guarantee identical
+accuracy for sessions with missing initial measurements.
+
+The potential impact of these approximations on predictive
+performance must be acknowledged during model evaluation.
+
+**Additional exclusions: 0.**
+
+**Remaining provisional dataset: 1,371 sessions.**
+
+## Task 12.4 — Consolidated Validation Decisions
+
+| Investigation | Approved decision | Exclusions |
+|---|---|---:|
+| Unsuccessful session aggregation | Exclude unreliable journeys and targets | 16 |
+| External charging observations | Retain ambiguous observations pending further evidence | 0 |
+| Energy boundary uncertainty | Retain and document measurement limitations | 0 |
+| Timestamp gaps | Exclude identified intermediate charging sessions | 9 |
+| Missing GPS | Recover boundary locations and preserve unresolved interior gaps | 0 |
+| Missing initial conditions | Recover using empirically justified nearby observations | 0 |
+| Total | | 25 |
+
+### Dataset Retention
+
+| Metric | Result |
+|---|---:|
+| Original driving sessions | 1,396 |
+| Successfully aggregated sessions | 1,380 |
+| Additional approved exclusions | 9 |
+| Provisionally retained sessions | 1,371 |
+| Total excluded sessions | 25 |
+| Dataset retention | 98.21% |
+
+## Approved Changes Pending Pipeline Integration
+
+The investigations and methodological decisions are complete
+through Task 12.4.5.
+
+The approved changes must be consolidated into the reusable
+preprocessing and validation pipeline during finalization.
+
+Pending implementation includes:
+
+- Intermediate charging detection and exclusion reporting.
+- GPS boundary recovery using the three-second window.
+- Journey-level GPS and odometer distance comparison.
+- Initial condition recovery using nearby measurements.
+- Recovery flags and measurement provenance.
+- Preservation of original and excluded session records.
+- Verification of the updated pipeline against the original
+  reference session and representative affected sessions.
+- Regeneration of the processed dataset and validation report.
+
+The provisional dataset must not yet be considered the final
+machine learning dataset.
+
+## Current Research Status — December 7, 2026
+
+### Phase 2 — Automated Preprocessing and Validation
+
+- [x] Implement reusable preprocessing functions.
+- [x] Implement initial automated validation functions.
+- [x] Verify the automated Drive 1 reference row.
+- [x] Process all 1,396 driving sessions.
+- [x] Investigate unsuccessful sessions.
+- [x] Investigate external charging observations.
+- [x] Investigate energy boundary uncertainty.
+- [x] Investigate timestamp gaps.
+- [x] Investigate missing GPS observations.
+- [x] Investigate missing initial conditions.
+- [ ] Task 12.5 — Cross-session validation.
+- [ ] Task 12.6 — Final quality checks and acceptance criteria.
+- [ ] Task 12.7 — Pipeline integration and dataset finalization.
+
+### Next Research Checkpoint
+
+Task 12.5 will investigate relationships between sessions
+belonging to the same vehicle, including:
+
+- Duplicate journeys.
+- Overlapping recording periods.
+- Potentially fragmented journeys.
+- Chronological consistency between consecutive sessions.
+
+Following cross-session validation, the remaining quality
+checks and approved preprocessing changes will be completed.
+
+The validated dataset will then support Phase 3:
+
+- Feature selection and feature engineering.
+- Defensible 70/30 training-test split.
+- Feature encoding and normalization.
+- Prevention of data leakage.
+- Preparation for regression model development.
+
+The immediate research objective remains the delivery of
+the professors' assigned driving energy prediction results.
+
+Full vehicle activity reconstruction, charging prediction
+and EV routing optimization remain part of the subsequent
+research extension.
