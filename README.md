@@ -1928,3 +1928,921 @@ the professors' assigned driving energy prediction results.
 Full vehicle activity reconstruction, charging prediction
 and EV routing optimization remain part of the subsequent
 research extension.
+
+### 12.5 — Cross-Session Validation
+
+Following the individual session investigations, cross-session
+validation was performed to assess the integrity of the remaining
+1,371 driving sessions.
+
+The investigation focused on duplicate journeys, overlapping
+journeys and potential journey fragmentation.
+
+#### 12.5.1 — Duplicate Sessions
+
+Potential duplicate journeys were identified using the following
+combination of attributes:
+
+- Vehicle identifier.
+- Journey departure timestamp.
+- Journey arrival timestamp.
+
+**Result:** No duplicate journeys were identified under this
+definition.
+
+**Decision:** Retain all sessions.
+
+#### 12.5.2 — Overlapping Sessions
+
+Sessions were grouped by vehicle and sorted chronologically.
+
+Each journey's departure timestamp was compared against the
+latest arrival timestamp of preceding journeys belonging to
+the same vehicle.
+
+An overlap would occur if a journey began before a previously
+recorded journey had ended.
+
+**Result:** No overlapping journeys were identified.
+
+Datetime columns were explicitly converted to datetime objects
+to ensure reliable chronological comparisons.
+
+**Decision:** Retain all sessions.
+
+#### 12.5.3 — Potential Journey Fragmentation
+
+The original researchers' methodology separates driving
+recordings when the timestamp gap in the speed-containing
+source data exceeds 60 seconds.
+
+However, recording-based segmentation does not necessarily
+establish the boundaries of every physical journey.
+
+The elapsed time between consecutive estimated journeys
+belonging to the same vehicle was investigated.
+
+| Statistic | Time Between Journeys |
+|---|---:|
+| Consecutive journey comparisons | 1,369 |
+| Minimum | 74 seconds |
+| 25th percentile | 59.07 minutes |
+| Median | 3.12 hours |
+| 75th percentile | 10.02 hours |
+
+The observed separation between journeys was consistent
+with the original recording segmentation methodology.
+
+However, these results do not establish whether recording
+interruptions divided any physical journeys.
+
+No sufficient evidence was identified to justify merging
+or redefining the existing sessions.
+
+**Decision:**
+
+- Preserve the original session classification.
+- Retain the established journey boundaries.
+- Do not merge or split sessions without supporting evidence.
+- Defer detailed chronological activity reconstruction to
+  the extended research project.
+
+**Additional exclusions:** 0.
+
+**Remaining provisional dataset:** 1,371 sessions.
+
+### 12.6 — Final Quality Checks
+
+Following the missing data and cross-session investigations,
+the remaining measurements were assessed for physical
+plausibility and unusual observations.
+
+The objective was to distinguish potentially unreliable
+measurements from valid but uncommon vehicle behaviour.
+
+#### 12.6.1 — Energy Consumption Validation
+
+The distributions of total discharge energy, regenerative
+energy, net energy consumption and energy consumption per
+kilometre were investigated.
+
+| Measurement | Minimum | Median | Maximum |
+|---|---:|---:|---:|
+| Discharge energy (kWh) | 0.012 | 1.658 | 55.362 |
+| Regenerative energy (kWh) | 0.000 | 0.562 | 14.097 |
+| Net energy (kWh) | -0.004 | 1.070 | 48.084 |
+| Energy per kilometre (Wh/km) | -9.368 | 188.588 | 20,000 |
+
+Ten sessions were identified for further investigation:
+
+- Nine exceeded 1,000 Wh/km.
+- One contained negative net energy consumption.
+
+The 1,000 Wh/km threshold was used as an exploratory
+investigation criterion rather than an automatic
+exclusion threshold.
+
+##### Extremely High Energy Consumption per Kilometre
+
+The nine sessions with high energy consumption per kilometre
+covered distances between approximately 1 and 50 metres.
+
+The corresponding GPS distances, odometer distances and
+positive speed observations were investigated.
+
+GPS and odometer measurements broadly supported the
+presence of genuine short-distance vehicle movement.
+
+For example:
+
+| Odometer Distance | GPS Distance |
+|---|---:|
+| 50 m | 51.37 m |
+| 42 m | 42.41 m |
+| 11 m | 11.10 m |
+| 18 m | 17.80 m |
+| 14 m | 14.20 m |
+
+The most extreme observation contained:
+
+- Distance: 1 metre.
+- Journey duration: 107 seconds.
+- Net energy consumption: 0.020 kWh.
+- Energy consumption per kilometre: approximately 20,000 Wh/km.
+
+The unusually high ratio resulted from dividing a small
+energy consumption value by an extremely short distance.
+
+Stationary auxiliary energy consumption and short vehicle
+repositioning movements may contribute to these observations.
+
+The exact activity responsible for each observation was
+not independently established.
+
+**Decision:**
+
+- Retain all nine sessions.
+- Preserve their original energy measurements.
+- Avoid removing observations solely because their energy
+  consumption per kilometre is unusually high.
+
+##### Negative Net Energy Consumption
+
+Session: BEV2_2024-10-06_drive3
+
+| Measurement | Result |
+|---|---:|
+| Discharge energy | 0.154 kWh |
+| Regenerative energy | 0.158 kWh |
+| Net energy consumption | -0.004 kWh |
+| Distance | 0.427 km |
+
+The existing energy boundary validation report identified
+insufficient regenerative counter boundary observations.
+
+The negative net energy value may therefore be associated
+with energy boundary uncertainty.
+
+Genuine net regenerative energy recovery also remains
+a possible explanation.
+
+The investigation could not establish the exact cause.
+
+**Decision:**
+
+- Retain the session.
+- Preserve the original negative energy target.
+- Add a negative net energy validation flag.
+- Do not artificially replace the target with zero.
+
+**Additional exclusions:** 0.
+
+#### 12.6.2 — Distance and Duration Validation
+
+Average journey speed was calculated from the aggregated
+distance and journey duration.
+
+Average speed was used exclusively for validation and
+was not introduced as a prediction feature.
+
+| Measurement | Minimum | Median | Maximum |
+|---|---:|---:|---:|
+| Distance (km) | 0.001 | 5.373 | 279.666 |
+| Journey duration (min) | 0.317 | 15.500 | 182.667 |
+| Average speed (km/h) | 0.034 | 24.399 | 110.950 |
+
+The investigation identified:
+
+- No zero or negative distances.
+- No zero or negative journey durations.
+- No obviously physically unreasonable average speeds.
+
+Extremely short movements had already been investigated
+during energy consumption validation.
+
+**Decision:**
+
+- Retain all sessions.
+- Repeat distance-related validation following the
+  implementation of journey-level distance calculations.
+- Recalculate dependent energy consumption measurements
+  using the updated distance methodology.
+
+**Additional exclusions:** 0.
+
+#### 12.6.3 — Vehicle Conditions Validation
+
+The distributions of initial SOC, final SOC, SOC reduction,
+initial battery temperature and ambient temperature were
+investigated.
+
+| Measurement | Minimum | Maximum |
+|---|---:|---:|
+| Initial SOC (%) | 16.8 | 100.0 |
+| Final SOC (%) | 6.8 | 99.8 |
+| SOC reduction (percentage points) | 0.0 | 82.8 |
+| Initial battery temperature (°C) | 2.0 | 60.75 |
+| Initial ambient temperature (°C) | -8.5 | 39.5 |
+
+All available SOC measurements remained within the
+physically valid range of 0–100%.
+
+Two extreme observations were investigated further.
+
+##### Maximum SOC Reduction
+
+Session: BEV1_2024-08-10_drive4
+
+| Measurement | Result |
+|---|---:|
+| Distance | 279.666 km |
+| Net energy consumed | 48.084 kWh |
+| Initial SOC | 98.9% |
+| Final SOC | 16.1% |
+| SOC reduction | 82.8 percentage points |
+
+The substantial SOC reduction was consistent with the
+long recorded journey and high energy consumption.
+
+**Decision:** Retain the session.
+
+##### Maximum Initial Battery Temperature
+
+Session: BEV2_2024-05-19_drive6
+
+The recorded initial maximum battery pack temperature
+was 60.75°C.
+
+To determine whether this was an isolated abnormal
+measurement, the battery temperature observations
+throughout the journey were investigated.
+
+| Statistic | Battery Temperature |
+|---|---:|
+| Valid observations | 861 |
+| Minimum | 44.25°C |
+| Mean | 53.14°C |
+| Median | 53.25°C |
+| Maximum | 60.75°C |
+
+The elevated temperature was sustained across the available
+journey observations rather than appearing as a single
+isolated measurement.
+
+Although the exact cause and absolute sensor accuracy
+could not be independently established, insufficient
+evidence existed to justify exclusion.
+
+**Decision:**
+
+- Retain the session.
+- Preserve the original temperature measurements.
+- Avoid arbitrary clipping or replacement of extreme values.
+- Repeat SOC validation after initial condition recovery.
+
+**Additional exclusions:** 0.
+
+**Remaining provisional dataset:** 1,371 sessions.
+
+### 12.7 — Pipeline Integration and Dataset Finalization
+
+Following the completion of the dataset investigations,
+the approved preprocessing and validation methodologies
+were integrated into the reusable Python modules.
+
+The objective was to reproduce the investigated results
+automatically without relying on manual notebook corrections.
+
+All original recordings and provisional processed files
+were preserved.
+
+#### 12.7.1 — Intermediate Charging Detection
+
+A reusable validation function was implemented in
+`src/validation.py`:
+
+`validate_intermediate_charging(journey)`
+
+The original investigation was converted into a vectorized
+implementation using Pandas operations.
+
+The methodology uses:
+
+- Timestamp differences to identify recording gaps.
+- Forward filling and shifting to identify preceding
+  valid sensor observations.
+- Backward filling to identify subsequent valid observations.
+- Differences between surrounding sensor measurements.
+
+A gap is flagged when the following conditions occur together:
+
+- Total charged energy increases.
+- Regenerative energy remains unchanged.
+- State of charge increases.
+- Odometer distance remains unchanged.
+
+This combination provides evidence of intermediate external
+charging within an estimated driving journey.
+
+The function was verified against the 43 previously
+investigated sessions containing journey-level timestamp gaps.
+
+| Result | Expected | Actual |
+|---|---:|---:|
+| No intermediate charging detected | 34 | 34 |
+| Intermediate charging detected | 9 | 9 |
+
+The detected session IDs were also compared against
+the original exclusion list and matched exactly.
+
+The function was subsequently integrated into
+`process_session()`.
+
+Sessions satisfying the approved criteria are assigned
+the status `intermediate_charging` and excluded from
+the initial driving energy prediction dataset.
+
+The original charging-line validation function remains
+available as an independent validation check.
+
+**Limitation:** The implemented rule detects the specific
+charging pattern established during investigation. It
+does not guarantee detection of every possible charging
+event.
+
+#### 12.7.2 — GPS Boundary Recovery
+
+A reusable preprocessing function was implemented:
+
+`recover_gps_boundaries(journey, raw_journey)`
+
+The function identifies unresolved missing departure and
+arrival coordinates following the existing GPS preprocessing.
+
+The nearest valid original GPS coordinate pair within
+the journey is used when it occurs within three seconds
+of the relevant journey boundary.
+
+Original observations are preserved separately so that
+recovery is based on recorded rather than interpolated
+coordinates.
+
+The function produces:
+
+- Recovered departure and arrival coordinate features.
+- Boundary recovery flags.
+- Temporal differences between the original boundary
+  and the recovered coordinates.
+
+Verification reproduced the original investigation:
+
+| Boundary | Expected | Actual |
+|---|---:|---:|
+| Departure | 78 | 78 |
+| Arrival | 3 | 3 |
+
+Recovered coordinates update the aggregated session
+features without modifying the original GPS trajectory.
+
+Unresolved interior GPS observations remain unchanged.
+
+**Limitation:** Spatial displacement could not be verified
+for 57 of the 81 recovered boundary observations.
+
+Recovered locations remain historical approximations.
+
+#### 12.7.3 — Journey-Level Distance Calculations
+
+The original preprocessing methodology calculated both
+GPS and odometer distances over the full recorded session.
+
+However, net energy consumption and journey duration were
+calculated within the estimated journey boundaries.
+
+This created a potential inconsistency between the
+measurement intervals used for energy, distance and duration.
+
+Before changing the methodology, session-level and journey-level
+odometer distances were compared across all 1,371 retained
+sessions.
+
+The objective was to establish whether restricting the
+calculation to the journey window would introduce significant
+distance underestimation.
+
+##### Odometer Boundary Coverage
+
+| Boundary | Missing Measurements |
+|---|---:|
+| Departure | 79 |
+| Arrival | 4 |
+| Total | 83 |
+
+Despite these missing boundary observations, all 1,371
+journeys contained sufficient valid odometer readings
+to calculate a journey-level distance.
+
+##### Distance Comparison
+
+| Measurement | Result |
+|---|---:|
+| Sessions investigated | 1,371 |
+| Unavailable journey distances | 0 |
+| Mean distance reduction | 0.063 m |
+| Median distance reduction | 0 m |
+| 95th percentile reduction | 1 m |
+| 99th percentile reduction | 1 m |
+| Maximum distance reduction | 2 m |
+| Mean percentage reduction | 0.0123% |
+| Maximum percentage reduction | 4.17% |
+
+The investigation established that restricting the
+odometer calculation to the estimated journey introduced
+minimal absolute differences relative to the original
+full-session methodology.
+
+The maximum relative discrepancy remains relevant for
+extremely short journeys, although the maximum absolute
+difference was only two metres.
+
+**Decision:**
+
+- Calculate odometer distance within the journey window.
+- Calculate GPS distance within the journey window.
+- Retain odometer distance as the primary distance measurement.
+- Do not introduce additional odometer imputation.
+- Recalculate energy consumption per kilometre.
+- Recalculate GPS and odometer distance discrepancies.
+- Retain all sessions.
+
+Both distance calculation functions were updated to receive
+the extracted journey rather than the full recorded session.
+
+GPS and odometer calculations now use the same intended
+journey interval, although their actual sensor coverage
+within that interval may still differ.
+
+This change improves alignment with the energy target
+and journey duration while preventing missing coordinates
+outside the journey from invalidating GPS distance.
+
+#### 12.7.4 — Initial Condition Recovery
+
+A reusable preprocessing function was implemented:
+
+`recover_initial_conditions(session, journey)`
+
+The function implements the empirically justified
+three-second recovery methodology established in
+Task 12.4.5.
+
+The recovery priority is:
+
+1. Preserve an available original departure measurement.
+2. Search for the nearest valid measurement within three
+   seconds before departure.
+3. If unavailable, search within three seconds after departure.
+4. Leave the measurement missing if no suitable observation
+   exists within the approved window.
+
+The function records:
+
+- Recovered measurement values.
+- Recovery flags.
+- Signed temporal differences from departure.
+
+Negative recovery times indicate measurements obtained
+before departure, while positive recovery times indicate
+historical post-departure approximations.
+
+Verification reproduced the original recovery counts.
+
+| Feature | Expected | Actual |
+|---|---:|---:|
+| Initial SOC | 3 | 3 |
+| Initial battery temperature | 73 | 73 |
+| Initial ambient temperature | 70 | 70 |
+| Total | 146 | 146 |
+
+| Recovery Direction | Measurements |
+|---|---:|
+| Before departure | 1 |
+| After departure | 145 |
+
+The function was integrated into `process_session()`.
+
+Recovered conditions update the aggregated features.
+
+SOC reduction is subsequently recalculated using the
+recovered initial SOC and the original final SOC.
+
+The original raw measurements remain unchanged.
+
+**Limitation:** Post-departure recovery introduces historical
+approximations of pre-departure conditions.
+
+The recovery methodology was supported by the observed
+stability of SOC and temperature measurements during
+the first three seconds of driving.
+
+However, the observed stability statistics are not
+guaranteed error bounds for individual recovered values.
+
+#### 12.7.5 — Remaining Validation Flags
+
+The approved validation decisions were consolidated into
+the preprocessing pipeline and validation report.
+
+A negative net energy flag was introduced to identify
+sessions whose regenerative energy exceeds their recorded
+discharge energy.
+
+The original negative energy target was preserved.
+
+Existing validation information was retained, including:
+
+- Timestamp integrity.
+- Energy counter integrity.
+- Energy boundary uncertainty.
+- Charging-line observations.
+- Intermediate charging detection.
+- GPS coverage.
+- Odometer integrity.
+- Distance discrepancies.
+- Vehicle condition validity.
+- GPS boundary recovery.
+- Initial condition recovery.
+
+No additional arbitrary exclusion criteria were introduced.
+
+#### 12.7.6 — Complete Pipeline Execution
+
+The updated preprocessing and validation modules were
+reloaded and executed across all 1,396 original driving files.
+
+The original provisional dataset and investigation
+results were retained for comparison.
+
+##### Processing Outcomes
+
+| Processing Status | Expected | Actual |
+|---|---:|---:|
+| Provisionally retained | 1,371 | 1,371 |
+| No observed movement | 10 | 10 |
+| Intermediate charging | 9 | 9 |
+| Invalid energy counter | 6 | 6 |
+| Unexpected processing errors | 0 | 0 |
+| Total | 1,396 | 1,396 |
+
+The updated pipeline produced:
+
+- Session-level dataset: 1,371 rows and 25 columns.
+- Validation report: 1,396 rows and 75 columns.
+
+The validation report expanded from 62 to 75 columns
+following the integration of additional validation and
+recovery information.
+
+##### Recovery Verification
+
+Initial recovery counts across the complete validation
+report were slightly higher than expected.
+
+This occurred because some recovery operations were
+performed before subsequent energy counter validation
+and exclusion.
+
+Recovery counts were therefore verified using only the
+retained sessions.
+
+| Measurement | Expected | Actual |
+|---|---:|---:|
+| Departure GPS locations | 78 | 78 |
+| Arrival GPS locations | 3 | 3 |
+| Initial SOC measurements | 3 | 3 |
+| Initial battery temperatures | 73 | 73 |
+| Initial ambient temperatures | 70 | 70 |
+| Total recovery events | 227 | 227 |
+
+The results matched the original investigations.
+
+The 227 recovery events consist of 81 GPS coordinate
+pairs and 146 individual initial condition measurements.
+
+##### Missing Value Verification
+
+Following pipeline integration, the updated dataset
+contained no missing candidate prediction features.
+
+| Measurement | Missing Values |
+|---|---:|
+| Candidate prediction features | 0 |
+| Net energy consumption target | 0 |
+| Odometer distance | 0 |
+| Journey duration | 0 |
+| GPS distance | 100 |
+| GPS and odometer distance discrepancy | 100 |
+
+The remaining missing GPS distances were expected.
+
+GPS boundary recovery updates the aggregated location
+features without modifying the original GPS trajectory.
+
+Therefore, the recovery of departure and arrival locations
+does not automatically produce complete GPS trajectories.
+
+These missing supporting validation measurements were
+retained rather than artificially imputed.
+
+##### Energy Target Verification
+
+The updated and original net energy consumption targets
+were aligned using their unique session IDs.
+
+Numerical comparisons confirmed that the approved
+preprocessing changes did not alter the original energy
+targets of the retained sessions.
+
+Floating-point tolerance was used to avoid treating
+minor numerical representation differences as errors.
+
+##### Comprehensive Final Verification
+
+A consolidated verification procedure was implemented
+to assess the updated dataset against the approved
+investigation results.
+
+The verification consisted of 24 checks:
+
+1. Correct dataset dimensions.
+2. All original sessions accounted for.
+3. Correct exclusion counts.
+4. Correct retained session IDs.
+5. Correct recovery counts.
+6. No unexpected missing values.
+7. Expected missing GPS distances.
+8. Unchanged energy targets.
+9. Correct net energy calculation.
+10. Correct journey-level distances.
+11. Positive distances.
+12. Positive journey durations.
+13. Average speeds consistent with previous results.
+14. Correct energy consumption per kilometre.
+15. Valid initial SOC.
+16. Valid final SOC.
+17. Correct SOC reduction calculation.
+18. No negative SOC reductions.
+19. Expected negative energy session.
+20. Correct negative energy flag.
+21. Valid GPS coordinate ranges.
+22. Unique session IDs.
+23. No duplicate journeys.
+24. No overlapping journeys.
+
+The checks were implemented as Boolean expressions and
+converted into readable PASS and FAIL results.
+
+This approach provided regression testing for the
+preprocessing pipeline and established whether the
+integrated changes reproduced the approved results.
+
+| Verification Result | Count |
+|---|---:|
+| Total checks | 24 |
+| Passed | 24 |
+| Failed | 0 |
+
+The average-speed verification used 111 km/h as a
+regression threshold based on the previously observed
+maximum of approximately 110.95 km/h.
+
+This was not introduced as a universal vehicle speed
+limit or an additional exclusion criterion.
+
+##### Final Descriptive Statistics
+
+| Measurement | Mean | Median | Maximum |
+|---|---:|---:|---:|
+| Distance (km) | 19.654 | 5.372 | 279.666 |
+| Journey duration (min) | 23.755 | 15.500 | 182.667 |
+| Energy per kilometre (Wh/km) | 233.836 | 188.588 | 20,000 |
+
+The maximum calculated average journey speed remained
+approximately 110.95 km/h.
+
+The updated descriptive statistics remained consistent
+with the previous investigations.
+
+Passing all verification checks establishes implementation
+consistency with the approved methodology.
+
+It does not independently guarantee perfect sensor
+accuracy or future predictive performance.
+
+#### 12.7.7 — Final Dataset Export
+
+Following successful verification, the validated dataset
+and supporting reports were exported.
+
+An assertion was used to prevent export if any of the
+24 verification checks failed.
+
+The following files were generated:
+
+    data/processed/
+    ├── driving_sessions_provisional.csv
+    ├── validation_report.csv
+    ├── driving_sessions_validated.csv
+    ├── validation_report_final.csv
+    └── final_verification.csv
+
+| File | Purpose |
+|---|---|
+| driving_sessions_provisional.csv | Original automated dataset before final corrections |
+| validation_report.csv | Original validation report |
+| driving_sessions_validated.csv | Validated dataset for machine learning |
+| validation_report_final.csv | Complete processing, exclusion and recovery information |
+| final_verification.csv | Results of the 24 final verification checks |
+
+The original provisional files and raw recordings were
+not overwritten.
+
+The retained sessions preserve the processing status
+`provisional` in the validation report. Final dataset
+acceptance was established separately through the
+successful verification and export procedure.
+
+## Phase 2 — Final Results
+
+Phase 2 of the professor-aligned research roadmap has
+been completed.
+
+All 1,396 original driving sessions were processed,
+investigated and accounted for.
+
+| Metric | Final Result |
+|---|---:|
+| Original driving sessions | 1,396 |
+| Validated driving sessions | 1,371 |
+| Excluded sessions | 25 |
+| Dataset retention | 98.21% |
+| Dataset columns | 25 |
+| Validation report columns | 75 |
+| GPS boundary recovery events | 81 |
+| Initial condition recoveries | 146 |
+| Total recovery events | 227 |
+| Missing candidate prediction features | 0 |
+| Missing energy targets | 0 |
+| Unexpected processing errors | 0 |
+| Final verification checks passed | 24/24 |
+
+### Final Exclusion Summary
+
+| Exclusion Reason | Sessions |
+|---|---:|
+| No reliable observed movement | 10 |
+| Insufficient regenerative energy counter readings | 6 |
+| Evidence of intermediate external charging | 9 |
+| Total | 25 |
+
+All excluded recordings remain available for future
+investigation and research extensions.
+
+## Methodologies Preserved for the Initial Model
+
+The following methodological decisions remain in effect:
+
+- Journey boundaries are defined using the first and last
+  positive vehicle speed observations.
+- Stationary observations within the journey are retained.
+- Net energy consumption is calculated from total discharge
+  minus regenerative energy.
+- Odometer distance is the primary distance measurement.
+- GPS distance is a supporting validation measurement.
+- Distance calculations use the estimated journey window.
+- Missing GPS boundary locations are approximated using
+  recorded observations within three seconds.
+- Missing initial conditions are recovered using the
+  empirically investigated three-second window.
+- Pre-departure measurements take priority over
+  post-departure approximations.
+- Valid extreme observations are retained unless evidence
+  supports their exclusion.
+- Original negative energy measurements are preserved.
+- Original session classifications are maintained.
+- Raw recordings remain unchanged.
+
+## Remaining Research Limitations
+
+The following limitations are accepted for the initial
+machine learning research:
+
+| Limitation | Handling |
+|---|---|
+| Energy counter boundary uncertainty | Retain and document |
+| Unavailable GPS distances in 100 sessions | Retain as missing supporting measurements |
+| Unverified spatial displacement during GPS recovery | Preserve recovery provenance |
+| Post-departure initial condition approximations | Document and assess their potential influence |
+| Potential undetected intermediate charging | Acknowledge detection-rule limitations |
+| Potential physical journey fragmentation | Preserve source session classification |
+| Extremely short journeys | Retain and evaluate prediction errors |
+| Negative net energy observation | Preserve target and validation flag |
+| Elevated battery temperature | Retain original measurements |
+| Only two represented vehicles | Restrict model generalization claims |
+| Observed distance and duration | Treat as historical proxies for planned inputs |
+| Limited route and environmental information | Investigate during future research |
+
+The dataset-level quality investigations were performed
+before establishing the training and test partitions.
+
+Subsequent data-dependent feature selection, normalization,
+encoding and model optimization must therefore be performed
+using training data only.
+
+The held-out test set must not be used for model selection
+or hyperparameter tuning.
+
+## Deferred Research Extensions
+
+The following investigations are not prerequisites
+for the initial machine learning results:
+
+- Chronological reconstruction of vehicle activities.
+- Integration of driving, parking and charging recordings.
+- Reconstruction of the nine intermediate charging sessions.
+- Detailed physical journey fragmentation analysis.
+- Improved charging event detection.
+- Parking energy consumption prediction.
+- Charging duration and energy replenishment prediction.
+- Additional route and environmental feature integration.
+- Electric vehicle routing and optimization.
+
+These investigations will build upon the completed
+preprocessing pipeline rather than require the initial
+research to be restarted.
+
+## Current Research Status — December 8, 2026
+
+| Phase | Objective | Status |
+|---|---|---|
+| Phase 1 | Manual preprocessing methodology | Complete |
+| Phase 2 | Automated preprocessing and validation | Complete |
+| Phase 3 | Feature selection and dataset preparation | Next |
+| Phase 4 | Regression model development | Pending |
+| Phase 5 | Model evaluation and research presentation | Pending |
+
+### Next Phase — Feature Selection and Dataset Preparation
+
+The validated dataset will now be used to establish
+the final machine learning inputs and prediction target.
+
+The next phase will focus on:
+
+- Reviewing candidate prediction features.
+- Establishing feature definitions and availability.
+- Investigating feature relevance and redundancy.
+- Preventing target leakage.
+- Designing a defensible 70/30 training-test split.
+- Performing justified feature engineering.
+- Encoding categorical variables.
+- Applying appropriate feature normalization.
+- Fitting data-dependent transformations on training
+  observations only.
+- Preparing reproducible model-ready datasets.
+
+The initial regression models will include:
+
+- Mean prediction baseline.
+- Multiple linear regression.
+- Random forest.
+- Gradient boosting.
+- XGBoost.
+
+Model performance will subsequently be evaluated using
+MAE, RMSE and R² on held-out observations.
+
+The immediate research objective remains predicting net
+battery energy consumption before a planned driving journey.
+
+Full vehicle activity reconstruction and EV routing
+optimization remain part of the subsequent research extension.
