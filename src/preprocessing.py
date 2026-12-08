@@ -232,6 +232,7 @@ def process_session(file_path):
     #  GPS preprocessing
     report["gps_before"] = v.validate_gps(session)
 
+    raw_session = session.copy()
     session = preprocess_gps(session)
 
     report["gps_after"] = v.validate_gps(session)
@@ -258,7 +259,12 @@ def process_session(file_path):
     if report["intermediate_charging"]["intermediate_charging_detected"]:
         report["status"] = "intermediate_charging"
         return None, report
+    
+    raw_journey = extract_journey(raw_session)
 
+    locations, report["gps_boundary_recovery"] = (
+       recover_gps_boundaries(journey, raw_journey)
+    )
     #  Validate energy counters
     for column in [
         "TotalDischargeKWh3D2",
@@ -307,6 +313,7 @@ def process_session(file_path):
         gps_distance_km,
         distance_checks["distance_difference_pct"]
     )
+    summary.update(locations)
 
     report["status"] = "provisional"
 
