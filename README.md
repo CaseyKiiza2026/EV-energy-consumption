@@ -2846,3 +2846,505 @@ battery energy consumption before a planned driving journey.
 
 Full vehicle activity reconstruction and EV routing
 optimization remain part of the subsequent research extension.
+
+## 13. Phase 3 — Exploratory Data Analysis, Feature Selection and Data Preparation
+
+### 13.1 Objective
+
+The objective of Phase 3 was to transform the validated driving-session dataset into a machine-learning-ready dataset for predicting net electric vehicle energy consumption.
+
+This phase focused on:
+
+- Understanding dataset structure and distributions.
+- Identifying physically relevant predictors.
+- Preventing target leakage and train-test leakage.
+- Engineering additional predictive features.
+- Establishing a reproducible training, validation and testing methodology.
+- Defining model-specific preprocessing configurations.
+
+All analysis was conducted in `notebooks/exploratory_data_analysis.ipynb`, using `data/processed/driving_sessions_validated.csv`.
+
+### 13.2 Structural Exploratory Data Analysis
+
+The validated dataset was examined to establish its dimensions, data types, completeness and feature cardinality.
+
+| Property | Result |
+|---|---:|
+| Total driving journeys | 1,371 |
+| Original columns | 25 |
+| Floating-point columns | 18 |
+| Integer columns | 3 |
+| String columns | 4 |
+| Unique session identifiers | 1,371 |
+| Unique vehicles | 2 |
+
+Missing values were restricted to the two supporting GPS validation variables:
+
+- `gps_distance_km`: 100 missing values.
+- `distance_difference_pct`: 100 missing values.
+
+Neither variable was selected as a predictor. Consequently, no additional imputation or observation removal was required.
+
+### 13.3 Dataset Distribution Analysis
+
+#### 13.3.1 Vehicle Representation
+
+| Vehicle | Journeys | Percentage |
+|---|---:|---:|
+| BEV1 | 379 | 27.64% |
+| BEV2 | 992 | 72.36% |
+| Total | 1,371 | 100% |
+
+BEV2 accounts for approximately 2.6 times as many observations as BEV1.
+
+This imbalance was considered when establishing the train-test splitting methodology. Vehicle stratification was selected to preserve approximately the same vehicle proportions across training and testing datasets.
+
+No oversampling, undersampling or synthetic observations were introduced.
+
+#### 13.3.2 Temporal Distribution
+
+The dataset covers driving journeys recorded between May 16, 2024, and May 27, 2025.
+
+| Temporal property | Coverage |
+|---|---|
+| Months | 12 of 12 |
+| Days of the week | 7 of 7 |
+| Hours of the day | 23 of 24 |
+| Missing departure hour | 02:00 |
+| Months without BEV1 observations | March, April and June |
+
+Vehicle representation varied across months and hours, demonstrating uneven temporal coverage.
+
+Month, day of the week and departure hour were retained as candidate predictors because they may indirectly represent seasonal conditions, traffic patterns and variations in vehicle usage.
+
+#### 13.3.3 Geographical Distribution
+
+The geographical distribution of journeys was examined using scatter plots of departure and arrival coordinates.
+
+The visualization demonstrated substantial concentration around several geographical locations, together with less frequent journeys extending beyond these areas.
+
+Geographical coordinates were retained as potential proxies for location-dependent influences on energy consumption, including terrain, road characteristics and traffic conditions.
+
+However, geographical coordinates do not directly provide information about road elevation, traffic conditions or the exact route traveled.
+
+#### 13.3.4 Repeated Origin-Destination Analysis
+
+An investigation was conducted to determine whether journeys shared approximately similar departure and arrival locations.
+
+The four geographical coordinates were rounded to different decimal precisions for analytical purposes.
+
+| Decimal precision | Unique origin-destination pairs | Repeated groups | Journeys in repeated groups | Largest group |
+|---:|---:|---:|---:|---:|
+| 6 | 1,371 | 0 | 0 | 1 |
+| 4 | 1,134 | 104 | 341 | 12 |
+| 3 | 785 | 132 | 718 | 53 |
+
+At three decimal places, approximately 52.37% of journeys belonged to repeated origin-destination groups.
+
+However, coordinate rounding introduces arbitrary geographical boundaries. Nearby locations may fall into different groups, while journeys with similar endpoints may follow different roads.
+
+Consequently, geographical grouping was not adopted as the final splitting methodology.
+
+The original geographical coordinates were preserved without rounding or modification for model training.
+
+### 13.4 Feature Eligibility and Target Leakage Prevention
+
+Predictors were selected according to their physical relevance, potential availability before departure, reliability and relationship with the prediction objective.
+
+The target variable is:
+
+`net_energy_kwh`
+
+This represents the net energy consumed during a driving journey:
+
+**Net energy consumption = Journey discharge energy − Journey regenerated energy**
+
+Variables containing post-journey information or direct components of the target were excluded from the predictor set.
+
+| Excluded variable | Reason |
+|---|---|
+| `session_id` | Unique identifier |
+| `journey_start` | Timestamp metadata; temporal components already extracted |
+| `journey_end` | Unavailable before journey completion |
+| `session_duration_min` | Recording-session duration rather than planned journey duration |
+| `journey_discharge_kwh` | Direct component of the target |
+| `journey_regen_kwh` | Direct component of the target |
+| `energy_per_km` | Calculated using the target |
+| `final_soc` | Unavailable before departure |
+| `soc_drop` | Requires post-journey SOC |
+| `gps_distance_km` | Supporting validation measurement |
+| `distance_difference_pct` | Supporting validation measurement |
+
+Excluded variables were preserved in the original validated dataset for traceability and subsequent research requirements.
+
+### 13.5 Feature Engineering
+
+#### 13.5.1 Average Journey Speed
+
+Average journey speed was introduced as an additional physically meaningful predictor.
+
+**Average speed (km/h) = [Distance (km) / Journey duration (minutes)] × 60**
+
+Although average speed does not introduce independent information beyond distance and duration, it provides an explicit representation of their relationship.
+
+Vehicle speed influences energy consumption through aerodynamic resistance and other driving-related effects. Providing this relationship explicitly may reduce the complexity required for a model to learn it independently.
+
+Distance, duration and average speed were therefore retained together.
+
+The transformation was performed before dataset splitting because it is a deterministic, observation-level calculation that does not depend on information from other observations.
+
+The engineered feature was named:
+
+`average_speed_kmh`
+
+#### 13.5.2 Prediction-Time Availability
+
+The historical dataset contains observed journey distance and duration rather than planned distance and estimated journey duration.
+
+These measurements are treated as proxies for information that could be obtained from route-planning and navigation systems before departure.
+
+In a practical deployment:
+
+- Planned journey distance would replace observed distance.
+- Estimated journey duration would replace observed duration.
+- Estimated average speed would be calculated from these planned inputs.
+- Planned destination coordinates would replace observed arrival coordinates.
+
+The current evaluation therefore represents prediction using observed journey characteristics as proxies. It does not independently establish performance when using potentially inaccurate pre-departure estimates.
+
+Initial conditions recovered shortly after departure during Phase 2 also represent approximate departure measurements rather than guaranteed pre-departure readings.
+
+### 13.6 Train-Test Splitting Methodology
+
+A reproducible stratified random train-test split was implemented.
+
+| Parameter | Configuration |
+|---|---|
+| Training proportion | 70% |
+| Testing proportion | 30% |
+| Stratification variable | `vehicle_id` |
+| Random seed | 42 |
+| Training observations | 959 |
+| Testing observations | 412 |
+
+#### 13.6.1 Justification
+
+Random, chronological and geographical grouping approaches were considered.
+
+A stratified random split was selected because:
+
+- The dataset contains a relatively limited number of observations.
+- Vehicle representation is unequal.
+- Temporal coverage varies substantially between vehicles.
+- Random sampling allows both partitions to contain a mixture of journey characteristics.
+- Stratification preserves the original vehicle representation.
+
+A chronological split could introduce substantial differences in seasonal and vehicle coverage between partitions.
+
+Geographical grouping was not selected because origin-destination similarity does not reliably establish identical driving routes.
+
+The selected methodology evaluates generalization to held-out journeys drawn from the observed vehicle population and dataset distribution.
+
+It does not exclusively evaluate generalization to unfamiliar routes, unseen vehicles or future chronological periods.
+
+#### 13.6.2 Split Verification
+
+| Vehicle | Original | Training | Testing |
+|---|---:|---:|---:|
+| BEV1 | 27.6441% | 27.6330% | 27.6699% |
+| BEV2 | 72.3559% | 72.3670% | 72.3301% |
+
+The following conditions were verified:
+
+- Training dataset contains 959 observations.
+- Testing dataset contains 412 observations.
+- Both datasets contain 14 candidate predictors.
+- No candidate predictor values are missing.
+- No overlapping observation indices exist.
+- No shared session identifiers exist across training and testing datasets.
+
+#### 13.6.3 Cross-Validation
+
+Five-fold cross-validation was established exclusively within the training dataset.
+
+The folds were stratified by vehicle ID rather than the continuous energy consumption target.
+
+| Parameter | Configuration |
+|---|---|
+| Cross-validation method | Stratified five-fold |
+| Available observations | 959 |
+| Shuffle | True |
+| Random seed | 42 |
+| Stratification variable | Vehicle ID |
+| Validation observations per fold | Approximately 192 |
+| Training observations per fold | Approximately 767–768 |
+
+Each training observation is assigned to one validation fold and participates in training during the remaining four rounds.
+
+This approach allows model selection and hyperparameter optimization without sacrificing a separate permanent validation dataset.
+
+The 412 testing observations are excluded from cross-validation and reserved for final model evaluation.
+
+### 13.7 Training-Set Exploratory Data Analysis
+
+Following the train-test split, all feature-target analysis was restricted to the 959 training observations.
+
+#### 13.7.1 Descriptive Statistics
+
+| Feature | Mean | Median | Standard deviation | Maximum |
+|---|---:|---:|---:|---:|
+| Distance (km) | 20.161 | 5.668 | 30.464 | 279.666 |
+| Journey duration (min) | 23.919 | 15.850 | 23.790 | 182.667 |
+| Average speed (km/h) | 35.269 | 25.140 | 23.809 | 110.950 |
+| Initial SOC (%) | 74.911 | 78.800 | 17.307 | 100.000 |
+| Battery temperature (°C) | 22.699 | 22.250 | 9.074 | 59.750 |
+| Ambient temperature (°C) | 14.912 | 15.000 | 8.173 | 39.500 |
+| Net energy consumption (kWh) | 3.570 | 1.109 | 5.352 | 48.084 |
+
+Distance, journey duration and net energy consumption exhibited positively skewed distributions, reflecting a greater concentration of shorter journeys and fewer long-distance journeys.
+
+The original distributions were preserved.
+
+No additional outlier removal, clipping or logarithmic transformations were performed because the validity of unusual observations had already been addressed during Phase 2.
+
+#### 13.7.2 Feature-Target Correlation
+
+Pearson correlation coefficients were calculated between numerical predictors and net energy consumption.
+
+| Feature | Pearson correlation |
+|---|---:|
+| `distance_km` | 0.989941 |
+| `journey_duration_min` | 0.899953 |
+| `average_speed_kmh` | 0.784911 |
+| `initial_battery_temp` | 0.127458 |
+| `initial_soc` | 0.074570 |
+| `month` | 0.063722 |
+| `end_lon` | 0.042676 |
+| `initial_ambient_temp` | 0.040062 |
+| `day_of_week` | 0.027309 |
+| `end_lat` | -0.025955 |
+| `start_lon` | -0.051247 |
+| `hour` | -0.054256 |
+| `start_lat` | -0.074731 |
+
+Distance exhibited the strongest linear relationship with net energy consumption, followed by journey duration and average speed.
+
+The exceptionally strong correlation between distance and energy consumption supported retaining multiple linear regression as a benchmark model.
+
+Features with weaker individual correlations were not automatically excluded because Pearson correlation measures linear association and does not capture all nonlinear relationships or feature interactions.
+
+#### 13.7.3 Feature Redundancy and Multicollinearity
+
+The following relatively strong predictor correlations were identified:
+
+| Feature pair | Correlation |
+|---|---:|
+| Distance and journey duration | 0.92 |
+| Distance and average speed | 0.80 |
+| Start and end longitude | 0.80 |
+| Battery and ambient temperature | 0.77 |
+| Start and end latitude | 0.75 |
+| Journey duration and average speed | 0.65 |
+
+These relationships indicate redundancy among several predictors.
+
+Multicollinearity may affect the stability and interpretation of linear regression coefficients. Tree-based models are generally less sensitive to this issue in predictive performance, although correlated predictors can complicate feature importance interpretation.
+
+All predictors were retained because each had a defensible physical or contextual justification.
+
+#### 13.7.4 Feature-Target Visualization
+
+Scatter plots were generated for all numerical predictors against net energy consumption.
+
+A box plot was generated to examine energy consumption distributions across the two vehicles.
+
+The visualizations supported the strong positive associations between journey characteristics and net energy consumption.
+
+Other predictors exhibited weaker marginal relationships and greater variability. Their independent or combined predictive contributions will be assessed through subsequent model evaluation rather than inferred solely from exploratory visualization.
+
+### 13.8 Final Feature Selection
+
+A total of 14 predictors were selected for model development.
+
+| Category | Feature | Justification |
+|---|---|---|
+| Vehicle | `vehicle_id` | Differences between the two vehicles |
+| Temporal | `month` | Seasonal patterns |
+| Temporal | `day_of_week` | Potential weekly traffic and usage patterns |
+| Temporal | `hour` | Potential time-dependent driving conditions |
+| Geographical | `start_lat` | Departure location |
+| Geographical | `start_lon` | Departure location |
+| Geographical | `end_lat` | Destination location |
+| Geographical | `end_lon` | Destination location |
+| Journey | `distance_km` | Distance-dependent energy demand |
+| Journey | `journey_duration_min` | Time-dependent energy demand |
+| Journey | `average_speed_kmh` | Estimated speed-related energy demand |
+| Initial conditions | `initial_soc` | Initial battery charge and potential regenerative constraints |
+| Initial conditions | `initial_battery_temp` | Battery operating conditions |
+| Initial conditions | `initial_ambient_temp` | Environmental and thermal conditions |
+
+**Target:** `net_energy_kwh`
+
+No predictor was eliminated solely on the basis of weak Pearson correlation or correlation with another predictor.
+
+### 13.9 Encoding and Feature Scaling
+
+Model-specific preprocessing configurations were established using Scikit-learn's `ColumnTransformer`.
+
+#### 13.9.1 Categorical Encoding
+
+Vehicle ID was encoded using binary one-hot encoding.
+
+| Vehicle | Encoded value |
+|---|---:|
+| BEV1 | 0 |
+| BEV2 | 1 |
+
+Because the dataset contains only two vehicle categories, a single binary indicator preserves the available vehicle identity information.
+
+The first category, BEV1, was dropped to avoid introducing redundant indicator columns.
+
+#### 13.9.2 Numerical Standardization
+
+Z-score standardization was selected for the multiple linear regression preprocessing configuration.
+
+**Standardized value = (Original value − Training mean) / Training standard deviation**
+
+Standardization places numerical predictors on comparable scales and can improve numerical conditioning.
+
+It is not strictly necessary for ordinary least-squares regression but was retained as part of the linear model preprocessing methodology.
+
+#### 13.9.3 Tree-Based Model Preprocessing
+
+Numerical scaling was not applied to tree-based models because these algorithms partition observations using feature thresholds rather than requiring comparable numerical magnitudes.
+
+Two separate preprocessing configurations were therefore established.
+
+| Transformation | Linear regression | Tree-based models |
+|---|---|---|
+| Vehicle encoding | Binary one-hot | Binary one-hot |
+| Numerical predictors | StandardScaler | Passthrough |
+| Target transformation | None | None |
+| Resulting predictor count | 14 | 14 |
+
+Tree-based preprocessing applies to Random Forest, Gradient Boosting, XGBoost and LightGBM.
+
+#### 13.9.4 Cross-Validation Leakage Prevention
+
+The preprocessing configurations were deliberately left unfitted during Phase 3.
+
+During model training, preprocessing will be incorporated into model pipelines so that any learned transformation parameters are fitted exclusively on the training observations within each cross-validation fold.
+
+Validation observations will receive transformations fitted on their corresponding training fold.
+
+Following model and hyperparameter selection, the final pipeline will be fitted using all 959 training observations.
+
+The testing dataset will receive transformations fitted exclusively on the training dataset.
+
+This prevents validation or testing statistics from influencing the fitted preprocessing transformations.
+
+### 13.10 Final Dataset Verification and Export
+
+Cross-validation fold assignments were generated and preserved alongside the training dataset.
+
+Each training observation was assigned a validation fold identifier between 1 and 5.
+
+Before exporting, assertions verified:
+
+- Correct training observation count.
+- Correct testing observation count.
+- No shared session identifiers between partitions.
+- Assignment of every training observation to a validation fold.
+
+All export assertions executed successfully.
+
+#### 13.10.1 Exported Files
+
+The following files were saved to `data/processed/`:
+
+| File | Description |
+|---|---|
+| `energy_train.csv` | Training predictors, target, session identifiers and validation fold assignments |
+| `energy_test.csv` | Testing predictors, target and session identifiers |
+| `preprocessing_templates.joblib` | Unfitted linear and tree-based preprocessing configurations and predictor definitions |
+
+#### 13.10.2 Exported Dataset Structure
+
+| Property | Training dataset | Testing dataset |
+|---|---:|---:|
+| Observations | 959 | 412 |
+| Predictors | 14 | 14 |
+| Target columns | 1 | 1 |
+| Session identifier | 1 | 1 |
+| Cross-validation fold column | 1 | 0 |
+| Total columns | 17 | 16 |
+
+The `session_id` and `cv_fold` columns are retained exclusively for traceability and validation management. Neither is eligible as a model predictor.
+
+Exported numerical features remain in their original units, and vehicle IDs remain unencoded until the preprocessing configurations are fitted during model training.
+
+The original validated dataset was preserved unchanged on disk.
+
+### 13.11 Methodological Limitations
+
+The following limitations were identified and retained for subsequent interpretation of model performance:
+
+1. The dataset contains observations from only two electric vehicles, limiting generalization to unseen vehicles and vehicle configurations.
+2. Vehicle representation is unequal, with BEV2 accounting for approximately 72.36% of observations.
+3. Random splitting may place geographically similar journeys in both training and testing datasets.
+4. Historical journey distance, duration, speed and destination serve as proxies for planned pre-departure information.
+5. Recovered initial conditions may approximate rather than exactly represent pre-departure measurements.
+6. Geographical coordinates do not directly describe road elevation, terrain or traffic conditions.
+7. Average speed does not capture individual acceleration, braking or speed fluctuations.
+8. Correlated predictors may complicate coefficient and feature importance interpretation.
+9. The dataset contains substantially more short journeys than long-distance journeys.
+10. Exploratory feature analysis does not independently establish the predictive contribution of every retained feature.
+
+These limitations define the scope within which subsequent model performance should be interpreted.
+
+### 13.12 Phase 3 Completion Status
+
+**Status: COMPLETE**
+
+| Task | Status |
+|---|---|
+| Structural EDA | Complete |
+| Dataset distribution analysis | Complete |
+| Feature eligibility and engineering | Complete |
+| Stratified train-test splitting | Complete |
+| Cross-validation configuration | Complete |
+| Training-set feature analysis | Complete |
+| Final feature selection | Complete |
+| Encoding and scaling configuration | Complete |
+| Dataset verification and export | Complete |
+
+**Final outcome:**
+
+- 1,371 retained driving journeys.
+- 14 selected predictors.
+- One engineered feature.
+- One continuous prediction target.
+- 959 training observations.
+- 412 held-out testing observations.
+- Five reproducible validation folds.
+- Two model-specific preprocessing configurations.
+- Zero missing predictor values.
+- Zero overlapping training and testing session identifiers.
+- Zero additional observations removed during Phase 3.
+
+Phase 3 establishes the finalized dataset and preprocessing methodology required for model development.
+
+### 13.13 Next Phase — Model Training and Optimization
+
+Phase 4 will focus on training and optimizing the following models:
+
+1. Mean prediction baseline.
+2. Multiple Linear Regression.
+3. Random Forest Regressor.
+4. Gradient Boosting Regressor.
+5. XGBoost Regressor.
+6. LightGBM Regressor.
+
+Model selection and hyperparameter optimization will utilize the predefined five-fold cross-validation assignments within the training dataset.
+
+The held-out testing dataset will remain reserved for final evaluation during Phase 5.
