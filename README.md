@@ -3348,3 +3348,548 @@ Phase 4 will focus on training and optimizing the following models:
 Model selection and hyperparameter optimization will utilize the predefined five-fold cross-validation assignments within the training dataset.
 
 The held-out testing dataset will remain reserved for final evaluation during Phase 5.
+
+## 14. Phase 4 — Model Training and Hyperparameter Optimization
+
+### 14.1 Objective
+
+The objective of Phase 4 was to train, compare and optimize regression models for predicting net electric vehicle energy consumption using the dataset established during Phase 3.
+
+This phase focused on:
+
+- Establishing baseline prediction performance.
+- Training linear and nonlinear regression models.
+- Evaluating model performance through five-fold cross-validation.
+- Optimizing the hyperparameters of nonlinear models.
+- Selecting the leading model according to a predefined evaluation metric.
+- Training and exporting final fitted model pipelines.
+
+All implementation was conducted in `notebooks/model_training.ipynb`.
+
+The 412 held-out testing observations were not used during model training, hyperparameter optimization or model selection.
+
+### 14.2 Training Configuration
+
+The training dataset and preprocessing configurations exported during Phase 3 were reused without modification.
+
+| Parameter | Configuration |
+|---|---|
+| Training observations | 959 |
+| Reserved testing observations | 412 |
+| Input predictors | 14 |
+| Prediction target | `net_energy_kwh` |
+| Cross-validation folds | 5 |
+| Cross-validation stratification | Vehicle ID |
+| Random seed | 42 |
+| Primary selection metric | MAE |
+| Secondary evaluation metrics | RMSE and R² |
+
+The previously generated validation fold assignments were loaded using Scikit-learn's `PredefinedSplit`.
+
+This ensured that every model was evaluated using the same training and validation observations, providing a consistent basis for comparison.
+
+No additional dataset splitting or feature engineering was performed.
+
+### 14.3 Evaluation Metrics
+
+Three regression evaluation metrics were selected to assess complementary aspects of model performance.
+
+#### 14.3.1 Mean Absolute Error (MAE)
+
+MAE measures the average absolute difference between observed and predicted energy consumption.
+
+MAE = (1/n) × Σ|yᵢ − ŷᵢ|
+
+The metric is expressed in kilowatt-hours (kWh), allowing direct interpretation of prediction error.
+
+MAE was selected as the primary model-selection and hyperparameter optimization metric because it represents the average absolute magnitude of prediction errors.
+
+#### 14.3.2 Root Mean Squared Error (RMSE)
+
+RMSE measures prediction error while assigning greater penalties to larger individual errors.
+
+RMSE = √[(1/n) × Σ(yᵢ − ŷᵢ)²]
+
+RMSE is particularly relevant to electric vehicle energy prediction because substantial prediction errors may affect energy planning and battery availability.
+
+However, RMSE penalizes both overprediction and underprediction and does not independently distinguish their operational consequences.
+
+#### 14.3.3 Coefficient of Determination (R²)
+
+R² measures model performance relative to predicting the mean of the observed target values.
+
+R² = 1 − [Σ(yᵢ − ŷᵢ)² / Σ(yᵢ − ȳ)²]
+
+An R² closer to 1 indicates a stronger fit relative to the mean benchmark.
+
+R² was used as a complementary evaluation metric rather than the primary selection criterion.
+
+#### 14.3.4 Cross-Validation Performance Variability
+
+The mean and standard deviation of each evaluation metric were calculated across the five validation folds.
+
+The mean summarizes overall cross-validation performance, while the standard deviation provides an indication of performance consistency across different validation subsets.
+
+### 14.4 Model Preprocessing Pipelines
+
+Each regression model was incorporated into a Scikit-learn pipeline containing the appropriate preprocessing configuration established during Phase 3.
+
+| Preprocessing operation | Linear regression | Tree-based models |
+|---|---|---|
+| Binary vehicle encoding | Applied | Applied |
+| Numerical standardization | Applied | Not applied |
+| Target transformation | None | None |
+| Number of model inputs | 14 | 14 |
+
+Numerical standardization was applied to multiple linear regression to place numerical predictors on comparable scales.
+
+Tree-based models retained the original numerical scales because their decision-making processes are based on feature thresholds.
+
+Preprocessing transformations were fitted independently within each cross-validation training fold. Corresponding validation observations were transformed using parameters learned exclusively from that training fold.
+
+This prevented validation statistics from influencing fitted preprocessing parameters.
+
+### 14.5 Baseline Model Development
+
+Two benchmark models were established before training the nonlinear regression models.
+
+#### 14.5.1 Mean Prediction Baseline
+
+Scikit-learn's `DummyRegressor` was configured using the mean prediction strategy.
+
+The model predicts the mean net energy consumption calculated from its training observations, regardless of the journey characteristics.
+
+During cross-validation, the mean was recalculated independently within each training fold.
+
+This established a minimum performance benchmark against which feature-based regression models could be compared.
+
+#### 14.5.2 Multiple Linear Regression
+
+Multiple Linear Regression was trained using ordinary least squares.
+
+The model estimates net energy consumption as a weighted linear combination of the 14 predictors.
+
+Although nonlinear models were initially expected to offer advantages in representing complex feature interactions, multiple linear regression was retained as a benchmark to establish whether increased algorithmic complexity was justified.
+
+The strong linear association between distance and energy consumption identified during Phase 3 provided additional justification for retaining this model.
+
+#### 14.5.3 Benchmark Results
+
+| Model | MAE | MAE Std | RMSE | RMSE Std | R² | R² Std |
+|---|---:|---:|---:|---:|---:|---:|
+| Mean Baseline | 3.6496 | 0.1503 | 5.3227 | 0.5867 | -0.0084 | 0.0119 |
+| Multiple Linear Regression | 0.4171 | 0.0310 | 0.7275 | 0.0792 | 0.9806 | 0.0044 |
+
+Multiple Linear Regression reduced MAE by approximately 88.57% relative to the mean prediction baseline.
+
+The model achieved an average cross-validation R² of 0.9806, demonstrating that the selected predictors captured a substantial proportion of the variation in net energy consumption.
+
+The slightly negative R² of the mean baseline occurred because the mean calculated from each training fold did not necessarily equal the mean of its corresponding validation fold.
+
+### 14.6 Nonlinear Model Development
+
+Four nonlinear ensemble regression algorithms were selected.
+
+#### 14.6.1 Random Forest Regressor
+
+Random Forest constructs an ensemble of decision trees using randomized training samples and feature subsets.
+
+Individual tree predictions are averaged to produce the final prediction.
+
+The algorithm was selected because it can represent nonlinear relationships and feature interactions while reducing the variance associated with individual decision trees.
+
+#### 14.6.2 Gradient Boosting Regressor
+
+Gradient Boosting constructs decision trees sequentially, with each successive tree improving the existing ensemble by reducing prediction error.
+
+The algorithm was selected for its ability to model nonlinear relationships and progressively improve prediction performance.
+
+#### 14.6.3 XGBoost Regressor
+
+XGBoost implements optimized gradient boosting with explicit regularization mechanisms.
+
+The algorithm was selected to investigate whether regularized boosting could improve prediction accuracy while controlling model complexity.
+
+The regression objective was configured as `reg:squarederror`.
+
+#### 14.6.4 LightGBM Regressor
+
+LightGBM implements gradient boosting using histogram-based learning and leaf-wise tree growth.
+
+The algorithm was selected as an alternative boosting architecture capable of representing complex feature interactions efficiently.
+
+#### 14.6.5 Initial Model Configuration
+
+The four nonlinear models were initially trained using their library-default predictive hyperparameters, with explicit reproducibility, objective and computational settings where appropriate.
+
+A fixed random seed of 42 was used.
+
+Internal parallelism was restricted to one worker for Random Forest, XGBoost and LightGBM because cross-validation was already configured to execute in parallel.
+
+### 14.7 Initial Cross-Validation Results
+
+All six models were evaluated using identical predefined validation folds.
+
+| Model | MAE | MAE Std | RMSE | RMSE Std | R² | R² Std |
+|---|---:|---:|---:|---:|---:|---:|
+| Gradient Boosting | 0.3602 | 0.0640 | 1.0125 | 0.4323 | 0.9628 | 0.0242 |
+| Random Forest | 0.3718 | 0.0890 | 1.0192 | 0.4656 | 0.9619 | 0.0261 |
+| LightGBM | 0.3958 | 0.1045 | 1.0743 | 0.5693 | 0.9563 | 0.0368 |
+| Multiple Linear Regression | 0.4171 | 0.0310 | 0.7275 | 0.0792 | 0.9806 | 0.0044 |
+| XGBoost | 0.4300 | 0.0892 | 1.3059 | 0.4558 | 0.9388 | 0.0295 |
+| Mean Baseline | 3.6496 | 0.1503 | 5.3227 | 0.5867 | -0.0084 | 0.0119 |
+
+Gradient Boosting achieved the lowest initial MAE.
+
+However, Multiple Linear Regression achieved the lowest RMSE, highest R² and lowest variation in MAE across validation folds.
+
+These results demonstrated that increased model complexity did not automatically produce superior performance across every evaluation metric.
+
+### 14.8 Hyperparameter Optimization
+
+#### 14.8.1 Optimization Methodology
+
+Hyperparameter optimization was performed using Scikit-learn's `RandomizedSearchCV`.
+
+Randomized search was selected instead of exhaustive grid search to provide a computationally efficient exploration of relevant hyperparameter configurations.
+
+| Parameter | Configuration |
+|---|---|
+| Models optimized | 4 |
+| Configurations sampled per model | 16 |
+| Cross-validation folds | 5 |
+| Fits per model | 80 |
+| Total optimization fits | 320 |
+| Primary optimization metric | MAE |
+| Random seed | 42 |
+| Automatic refitting | Disabled |
+
+MAE, RMSE and R² were recorded for each evaluated configuration.
+
+The best configuration for each algorithm was selected according to its mean cross-validation MAE.
+
+Automatic refitting was disabled because final model fitting was performed separately after model and hyperparameter selection.
+
+#### 14.8.2 Models Excluded from Optimization
+
+The mean prediction baseline was not optimized because its prediction strategy was fixed.
+
+Multiple Linear Regression was not optimized because ordinary least squares does not contain meaningful model-complexity hyperparameters comparable to those of the ensemble models.
+
+Regularized linear regression alternatives, such as Ridge and Lasso, were not introduced because they were outside the established model comparison scope.
+
+#### 14.8.3 Random Forest Search Space
+
+| Hyperparameter | Candidate values |
+|---|---|
+| `n_estimators` | 100, 200, 300 |
+| `max_depth` | None, 5, 10, 15 |
+| `min_samples_leaf` | 1, 2, 4 |
+| `max_features` | 0.7, 1.0 |
+
+The search focused on controlling tree complexity, ensemble size and feature selection at individual tree splits.
+
+#### 14.8.4 Gradient Boosting Search Space
+
+| Hyperparameter | Candidate values |
+|---|---|
+| `n_estimators` | 100, 200, 300 |
+| `learning_rate` | 0.01, 0.05, 0.1 |
+| `max_depth` | 1, 2, 3, 4 |
+| `min_samples_leaf` | 1, 3, 5 |
+
+The search focused on balancing learning rate, ensemble size and individual tree complexity.
+
+#### 14.8.5 XGBoost Search Space
+
+| Hyperparameter | Candidate values |
+|---|---|
+| `n_estimators` | 100, 200, 300 |
+| `learning_rate` | 0.01, 0.05, 0.1 |
+| `max_depth` | 2, 3, 5 |
+| `min_child_weight` | 1, 3, 5 |
+| `reg_lambda` | 1, 5, 10 |
+
+The search included L2 regularization to control model complexity alongside tree depth, learning rate and ensemble size.
+
+#### 14.8.6 LightGBM Search Space
+
+| Hyperparameter | Candidate values |
+|---|---|
+| `n_estimators` | 100, 200, 300 |
+| `learning_rate` | 0.01, 0.05, 0.1 |
+| `num_leaves` | 7, 15, 31 |
+| `min_child_samples` | 5, 10, 20 |
+
+The search focused on controlling leaf-wise tree complexity, minimum leaf representation and boosting behavior.
+
+#### 14.8.7 Search Space Justification
+
+The hyperparameter search spaces were deliberately bounded because the dataset contains only 959 training observations.
+
+Approximately 767–768 observations were available for model fitting during each cross-validation round.
+
+Excessively complex models could learn patterns specific to individual training observations rather than relationships that generalize to unseen journeys.
+
+The optimization process was intended to identify effective configurations within reasonable computational and methodological constraints, rather than guarantee globally optimal hyperparameters.
+
+### 14.9 Hyperparameter Optimization Results
+
+#### 14.9.1 MAE Improvement
+
+| Model | Initial MAE | Optimized MAE | Improvement |
+|---|---:|---:|---:|
+| Random Forest | 0.3718 | 0.3713 | 0.13% |
+| Gradient Boosting | 0.3602 | 0.3492 | 3.03% |
+| XGBoost | 0.4300 | 0.3550 | 17.44% |
+| LightGBM | 0.3958 | 0.3620 | 8.54% |
+
+All four nonlinear models improved according to the primary optimization metric.
+
+XGBoost demonstrated the largest relative improvement, while Random Forest demonstrated the smallest improvement.
+
+Gradient Boosting retained the lowest absolute MAE following optimization.
+
+#### 14.9.2 RMSE Comparison
+
+| Model | Initial RMSE | Optimized RMSE |
+|---|---:|---:|
+| Random Forest | 1.0192 | 1.0115 |
+| Gradient Boosting | 1.0125 | 0.9585 |
+| XGBoost | 1.3059 | 0.9461 |
+| LightGBM | 1.0743 | 0.9654 |
+
+All four ensemble models improved in RMSE.
+
+However, none achieved a lower RMSE than Multiple Linear Regression, which retained an RMSE of 0.7275 kWh.
+
+#### 14.9.3 R² Comparison
+
+| Model | Initial R² | Optimized R² |
+|---|---:|---:|
+| Random Forest | 0.9619 | 0.9617 |
+| Gradient Boosting | 0.9628 | 0.9668 |
+| XGBoost | 0.9388 | 0.9665 |
+| LightGBM | 0.9563 | 0.9660 |
+
+Gradient Boosting, XGBoost and LightGBM improved in R² following optimization.
+
+Random Forest experienced a marginal reduction in R² despite improving in MAE and RMSE.
+
+This illustrates that optimizing one evaluation metric does not necessarily improve every other metric.
+
+#### 14.9.4 Optimization Stopping Decision
+
+Further optimization rounds were not conducted.
+
+The initial randomized search established competitive nonlinear model configurations, and the improvements observed across several algorithms were relatively modest.
+
+Additional hyperparameter searches could increase computational expenditure and the risk of adapting model configurations excessively to the existing validation folds.
+
+The optimized models were therefore retained for final evaluation.
+
+### 14.10 Final Cross-Validation Model Comparison
+
+| Model | MAE | MAE Std | RMSE | RMSE Std | R² | R² Std |
+|---|---:|---:|---:|---:|---:|---:|
+| Gradient Boosting | 0.3492 | 0.0567 | 0.9585 | 0.3716 | 0.9668 | 0.0188 |
+| XGBoost | 0.3550 | 0.0855 | 0.9461 | 0.4757 | 0.9665 | 0.0269 |
+| LightGBM | 0.3620 | 0.0693 | 0.9654 | 0.3875 | 0.9660 | 0.0203 |
+| Random Forest | 0.3713 | 0.0938 | 1.0115 | 0.5190 | 0.9617 | 0.0307 |
+| Multiple Linear Regression | 0.4171 | 0.0310 | 0.7275 | 0.0792 | 0.9806 | 0.0044 |
+| Mean Baseline | 3.6496 | 0.1503 | 5.3227 | 0.5867 | -0.0084 | 0.0119 |
+
+#### 14.10.1 Leading Model by Evaluation Metric
+
+| Criterion | Leading model | Result |
+|---|---|---:|
+| Lowest MAE | Gradient Boosting | 0.3492 kWh |
+| Lowest RMSE | Multiple Linear Regression | 0.7275 kWh |
+| Highest R² | Multiple Linear Regression | 0.9806 |
+| Lowest MAE variability | Multiple Linear Regression | 0.0310 |
+| Lowest RMSE variability | Multiple Linear Regression | 0.0792 |
+
+No single model achieved the strongest performance across all evaluation metrics.
+
+### 14.11 Interpretation of Model Performance
+
+#### 14.11.1 Gradient Boosting Performance
+
+Gradient Boosting achieved the strongest performance according to the predefined primary evaluation metric.
+
+Its mean cross-validation MAE of 0.3492 kWh corresponds to an average absolute prediction error of approximately 349.2 Wh.
+
+Compared with Multiple Linear Regression, Gradient Boosting reduced MAE by approximately 16.28%.
+
+However, Gradient Boosting exhibited higher RMSE and greater performance variability across validation folds.
+
+This indicates a trade-off between average absolute prediction accuracy and performance under metrics that penalize larger errors more heavily.
+
+#### 14.11.2 Multiple Linear Regression Performance
+
+Multiple Linear Regression achieved:
+
+- An average cross-validation R² of 0.9806.
+- An RMSE of 0.7275 kWh.
+- An MAE of 0.4171 kWh.
+- The lowest MAE, RMSE and R² standard deviations across validation folds.
+
+Despite its comparatively simple architecture, Multiple Linear Regression remained highly competitive against all optimized nonlinear models.
+
+Its RMSE was approximately 24.1% lower than that of Gradient Boosting.
+
+The results suggest that the relationship between journey characteristics and energy consumption contains a substantial linear component.
+
+This interpretation is consistent with the Pearson correlation coefficient of approximately 0.9899 observed between distance and energy consumption during Phase 3.
+
+#### 14.11.3 Dataset Size and Model Complexity
+
+The relatively limited dataset may constrain the ability of nonlinear models to learn reliable feature interactions.
+
+The training dataset contains:
+
+- 959 driving observations.
+- 14 predictors.
+- Two electric vehicles.
+- Approximately 767–768 fitting observations per cross-validation round.
+
+The nonlinear models may therefore have limited exposure to some combinations of journey characteristics, geographical conditions and environmental conditions.
+
+Furthermore, the training dataset contains substantially more short journeys than long journeys.
+
+Standard tree-based regression models also have limited ability to extrapolate trends beyond the range of their training observations. Multiple Linear Regression can extend learned linear relationships beyond observed feature ranges, although such extrapolation is not necessarily physically accurate.
+
+These characteristics provide plausible explanations for the comparatively higher RMSE observed among the ensemble models.
+
+However, the available cross-validation results do not independently establish that dataset size, extrapolation limitations or long-distance journeys caused the observed differences.
+
+These explanations remain research hypotheses rather than confirmed causal findings.
+
+### 14.12 Final Model Selection
+
+Gradient Boosting was selected as the leading candidate because it achieved the lowest mean cross-validation MAE, consistent with the predefined model-selection criterion.
+
+**Selected model:** Gradient Boosting Regressor
+
+| Metric | Cross-validation result |
+|---|---:|
+| MAE | 0.3492 kWh |
+| RMSE | 0.9585 kWh |
+| R² | 0.9668 |
+| MAE standard deviation | 0.0567 kWh |
+
+Multiple Linear Regression was retained as a strong competing model because of its superior RMSE, R² and performance consistency.
+
+All six models were retained for held-out test evaluation to provide a complete comparison of the investigated approaches.
+
+The selected model was determined before accessing the held-out testing observations.
+
+### 14.13 Final Model Training
+
+Following hyperparameter optimization and model selection, all six model pipelines were fitted using the complete training dataset of 959 observations.
+
+For each nonlinear model, the optimized configuration was retained when it achieved a lower cross-validation MAE than the initial configuration.
+
+All four optimized configurations met this criterion.
+
+The final training process fitted:
+
+- The required categorical encoding.
+- Numerical standardization where applicable.
+- The regression estimator using its selected hyperparameters.
+
+Multiple Linear Regression and the mean prediction baseline retained their original configurations.
+
+No testing observations were included during final model fitting.
+
+### 14.14 Model and Results Export
+
+The trained model pipelines and model-development results were exported to the `models/` directory.
+
+| File | Description |
+|---|---|
+| `trained_models.joblib` | Six fitted model pipelines, predictor definitions, selected model and optimized hyperparameters |
+| `initial_cv_results.csv` | Initial cross-validation results |
+| `tuned_cv_results.csv` | Optimized nonlinear model results |
+| `final_cv_results.csv` | Final cross-validation comparison of all six models |
+
+The serialized model artifact contains the following components:
+
+| Component | Description |
+|---|---|
+| `models` | Dictionary containing all six fitted model pipelines |
+| `feature_cols` | Ordered list of the 14 selected predictors |
+| `selected_model` | Leading model according to cross-validation MAE |
+| `tuned_params` | Selected hyperparameter configurations for the four nonlinear models |
+
+The exact optimized hyperparameter combinations are preserved in `tuned_params` within the exported artifact.
+
+Saving complete fitted pipelines ensures that future predictions use the same preprocessing transformations learned during final training.
+
+All model training and export operations executed successfully.
+
+### 14.15 Methodological Limitations
+
+The following limitations must be considered when interpreting Phase 4 results:
+
+1. All reported performance metrics are cross-validation results rather than independent test-set results.
+2. Hyperparameter optimization and model selection utilized the same predefined validation folds, meaning optimized validation scores may contain model-selection optimism.
+3. Exploratory feature analysis and final feature selection were conducted using the complete training partition before cross-validation. Consequently, the validation folds were not independent of the overall feature development process.
+4. The limited number of training observations may constrain the learning of complex nonlinear relationships.
+5. Observations originate from only two electric vehicles.
+6. Geographically similar journeys may occur across validation folds.
+7. Historical journey measurements remain proxies for planned pre-departure inputs.
+8. Randomized hyperparameter optimization does not guarantee globally optimal configurations.
+9. Aggregate MAE, RMSE and R² do not independently establish performance across individual vehicles, journey distances or operating conditions.
+10. The comparatively strong performance of linear regression does not establish that every physical relationship influencing energy consumption is linear.
+
+Independent evaluation using the reserved test dataset is required before drawing final conclusions regarding generalization performance.
+
+### 14.16 Phase 4 Completion Status
+
+**Status: COMPLETE**
+
+| Task | Status |
+|---|---|
+| Mean prediction baseline | Complete |
+| Multiple Linear Regression | Complete |
+| Random Forest | Complete |
+| Gradient Boosting | Complete |
+| XGBoost | Complete |
+| LightGBM | Complete |
+| Initial cross-validation comparison | Complete |
+| Hyperparameter optimization | Complete |
+| Final model selection | Complete |
+| Final model training | Complete |
+| Model and results export | Complete |
+
+**Final outcomes:**
+
+- Six regression models trained and compared.
+- Four nonlinear models optimized.
+- Five predefined validation folds used consistently.
+- 320 hyperparameter optimization fits completed.
+- Gradient Boosting selected according to the primary MAE criterion.
+- Multiple Linear Regression achieved the strongest RMSE and R².
+- All six final model pipelines trained on 959 observations.
+- All trained models and development results successfully exported.
+- All 412 held-out testing observations remain reserved for final evaluation.
+
+### 14.17 Next Phase — Final Model Evaluation and Research Findings
+
+Phase 5 will evaluate the six fitted model pipelines using the independent testing dataset.
+
+The planned evaluation includes:
+
+- Final held-out MAE, RMSE and R².
+- Comparison between cross-validation and test performance.
+- Actual versus predicted energy consumption visualizations.
+- Residual analysis.
+- Vehicle-specific prediction performance.
+- Interpretation of research findings and methodological limitations.
+
+No additional hyperparameter optimization, feature engineering or model retraining is planned during final evaluation.
+
+**Phase 4 completion date:** December 8, 2026.
+
+**Phase 5 status:** Not started.
