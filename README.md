@@ -3893,3 +3893,140 @@ No additional hyperparameter optimization, feature engineering or model retraini
 **Phase 4 completion date:** December 8, 2026.
 
 **Phase 5 status:** Not started.
+# Phase 5.3 — Residual Analysis
+
+## 1. Objective
+
+The purpose of residual analysis was to understand how the six trained models behave when predicting energy consumption for previously unseen journeys.
+
+While MAE, RMSE and R² provide aggregate measures of predictive performance, they do not fully explain the distribution or behavior of individual prediction errors.
+
+This phase focused on two investigations:
+
+1. Actual vs. predicted energy consumption.
+2. Absolute prediction error against journey distance.
+
+All investigations used the existing 412-observation held-out test set. No models were retrained.
+
+## 2. Actual vs. Predicted Energy Consumption
+
+### Methodology
+
+Scatter plots were generated for all six models, comparing actual energy consumption against predicted energy consumption.
+
+A diagonal reference line representing perfect predictions was included.
+
+The interpretation was:
+
+- Points on the diagonal represent accurate predictions.
+- Points above the diagonal represent overprediction.
+- Points below the diagonal represent underprediction.
+- Greater distance from the diagonal indicates larger prediction errors.
+
+### Findings
+
+**Mean Baseline**
+
+The baseline produced approximately constant predictions regardless of actual energy consumption. Its predictions failed to capture the relationship between journey characteristics and energy requirements.
+
+**Regression Models**
+
+Multiple Linear Regression, Random Forest, Gradient Boosting, XGBoost and LightGBM generally produced predictions closely aligned with the ideal prediction line.
+
+However, some dispersion was observed, particularly among higher-energy journeys.
+
+There were comparatively fewer observations at higher consumption levels, meaning aggregate performance should be interpreted with consideration of the underlying data distribution.
+
+### Conclusion
+
+The five regression models demonstrated substantially better predictive alignment than the mean baseline. Nevertheless, some deviations remained, particularly for higher-consumption observations.
+
+## 3. Absolute Prediction Error vs. Journey Distance
+
+### Research Question
+
+Does prediction error magnitude increase as journey distance increases?
+
+This investigation was motivated by the strong positive relationship previously observed between journey distance and net energy consumption.
+
+Distance had a Pearson correlation of approximately 0.990 with net energy consumption during exploratory data analysis.
+
+However, a strong relationship between distance and energy consumption does not necessarily imply that prediction errors increase with distance.
+
+### Methodology
+
+Absolute prediction errors were calculated for every test observation:
+
+\[
+|e_i| = |y_i-\hat{y}_i|
+\]
+
+Where:
+
+- \(y_i\) represents actual energy consumption.
+- \(\hat{y}_i\) represents predicted energy consumption.
+- \(|e_i|\) represents absolute prediction error.
+
+Scatter plots were generated using:
+
+- X-axis: Journey distance (km).
+- Y-axis: Absolute prediction error (kWh).
+
+A rolling median with a window of 50 observations was included to identify changes in typical prediction error across journey distances.
+
+### Findings
+
+**Five Regression Models**
+
+The rolling median remained relatively low and fairly stable across journey distances.
+
+This suggests that typical absolute prediction error did not demonstrate a substantial increase as journey distance increased.
+
+However, individual observations revealed greater variability among some longer journeys.
+
+Several larger prediction errors appeared among longer-distance observations, particularly within the approximately 60–150 km range.
+
+This indicates that although typical prediction performance remained reasonably stable, certain longer journeys produced considerably larger errors.
+
+**Mean Baseline**
+
+The mean baseline demonstrated substantially larger errors as journey distance increased.
+
+This was expected because the baseline produced approximately constant predictions without accounting for journey characteristics.
+
+### Conclusion
+
+The results did not establish a strong increase in typical absolute prediction error with journey distance across the five regression models.
+
+However, some longer journeys produced considerably larger errors, suggesting that prediction consistency may be weaker for certain long-distance observations.
+
+The relatively small representation of long-distance journeys also limits the strength of conclusions about this segment.
+
+## 4. Overall Findings
+
+The residual analysis established three important observations:
+
+1. The five regression models generally produced predictions close to actual energy consumption values.
+2. Typical absolute prediction errors remained relatively stable across journey distances.
+3. Some longer journeys produced substantially larger individual prediction errors, highlighting an area for potential future improvement.
+
+## 5. Limitations
+
+The findings must be interpreted within the limitations of the available dataset.
+
+- The dataset contains 1,371 observations, with 412 reserved for final testing.
+- Long-distance journeys are less represented than shorter journeys.
+- The observed relationship between journey distance and prediction error does not establish causation.
+- The analysis cannot establish whether additional geographical, traffic or elevation information would improve predictions.
+
+A larger and more diverse collection of long-distance journeys could provide additional opportunities to improve model learning and evaluate performance across different driving conditions.
+
+## 6. Phase Conclusion
+
+Phase 5.3 demonstrated that aggregate predictive performance alone does not fully describe model behavior.
+
+Although the five regression models achieved strong prediction alignment, examining individual errors revealed areas where prediction consistency could potentially be improved.
+
+These findings contribute to the final model assessment and provide direction for future development of the EV energy consumption prediction system.
+
+**Status: Complete.**
