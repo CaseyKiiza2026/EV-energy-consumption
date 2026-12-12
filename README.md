@@ -1,5 +1,12 @@
 # Electric Vehicle Energy Consumption Prediction
-**Initial Research Findings | Casey Kiiza | December 2026**
+
+## Technical Documentation
+
+For the complete research methodology, preprocessing
+investigations, validation procedures, experimental decisions
+and model development process, see [WORK_PROCESS.md](WORK_PROCESS.md).
+
+**Initial Research Findings | Casey Kiiza |
 
 ## 1. Research Objective
 
@@ -28,6 +35,8 @@ Hyperparameter optimization was performed across four ensemble models, comprisin
 
 ## 3. Predictive Performance
 
+![Actual vs Predicted Energy](figures/actual_vs_predicted.png)
+
 | Model | CV MAE | Test MAE | Test RMSE | Test R² |
 |---|---:|---:|---:|---:|
 | Gradient Boosting | 0.3492 | 0.3050 | 0.6808 | 0.9829 |
@@ -42,6 +51,11 @@ MAE and RMSE are expressed in kWh.
 Gradient Boosting was selected using cross-validation MAE before accessing the testing dataset. However, XGBoost achieved the lowest observed test MAE, while Multiple Linear Regression achieved the lowest RMSE and highest R².
 
 These findings demonstrate that model suitability depends on the evaluation criterion rather than algorithmic complexity alone.
+
+![Model Performance Comparison](figures/model_comparison.png)
+
+
+![Absolute Prediction Error vs Distance](figures/error_vs_distance.png)
 
 ## 4. Additional Research Findings
 
