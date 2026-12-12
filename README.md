@@ -35,7 +35,7 @@ Hyperparameter optimization was performed across four ensemble models, comprisin
 
 ## 3. Predictive Performance
 
-![Actual vs Predicted Energy](figures/actual_vs_predicted.png)
+![Actual vs Predicted Energy](model_figures/actual_vs_predicted.png)
 
 | Model | CV MAE | Test MAE | Test RMSE | Test R² |
 |---|---:|---:|---:|---:|
@@ -52,10 +52,10 @@ Gradient Boosting was selected using cross-validation MAE before accessing the t
 
 These findings demonstrate that model suitability depends on the evaluation criterion rather than algorithmic complexity alone.
 
-![Model Performance Comparison](figures/model_comparison.png)
+![Model Performance Comparison](model_figures/model_comparison.png)
 
 
-![Absolute Prediction Error vs Distance](figures/error_vs_distance.png)
+![Absolute Prediction Error vs Distance](model_figures/error_vs_distance.png)
 
 ## 4. Additional Research Findings
 
